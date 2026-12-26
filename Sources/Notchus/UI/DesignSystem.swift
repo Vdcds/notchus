@@ -1,17 +1,28 @@
 import AppKit
 import SwiftUI
 
-enum NotchTheme {
-    static let softSurface = Color.white.opacity(0.055)
-    static let softSurfaceHover = Color.white.opacity(0.10)
-    static let hairline = Color.white.opacity(0.085)
-    static let subtleText = Color.white.opacity(0.48)
-    static let secondaryText = Color.white.opacity(0.72)
 
-    static let emerald = Color(red: 0.19, green: 0.82, blue: 0.35)
-    static let amber = Color(red: 1.0, green: 0.62, blue: 0.04)
-    static let coral = Color(red: 1.0, green: 0.27, blue: 0.23)
-    static let appleBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
+enum NotchMotion {
+    static let morph = Animation.spring(response: 0.38, dampingFraction: 0.91, blendDuration: 0.12)
+    static let collapse = Animation.spring(response: 0.38, dampingFraction: 0.88, blendDuration: 0.10)
+    static let tabSwitch = Animation.spring(response: 0.29, dampingFraction: 0.93, blendDuration: 0.08)
+    static let micro = Animation.spring(response: 0.24, dampingFraction: 0.82)
+    static let gentleFade = Animation.easeInOut(duration: 0.22)
+}
+
+enum NotchTheme {
+    static let accent = Color(red: 0.61, green: 0.91, blue: 0.79)
+    static let graphite = Color(red: 0.088, green: 0.095, blue: 0.10)
+    static let raised = Color(red: 0.14, green: 0.15, blue: 0.16)
+    static let softSurface = Color.white.opacity(0.075)
+    static let softSurfaceHover = Color.white.opacity(0.095)
+    static let hairline = Color.white.opacity(0.08)
+    static let subtleText = Color.white.opacity(0.61)
+    static let secondaryText = Color.white.opacity(0.78)
+
+    static let emerald = Color(red: 0.42, green: 0.88, blue: 0.66)
+    static let amber = Color(red: 1, green: 0.75, blue: 0.43)
+    static let coral = Color(red: 1, green: 0.48, blue: 0.43)
     static let youtubeRed = Color(red: 1.0, green: 0.22, blue: 0.22)
     static let purple = Color(red: 0.75, green: 0.35, blue: 0.95)
 
@@ -34,23 +45,19 @@ enum NotchTheme {
     }
 }
 
-/// Whisper-quiet borderless surface for secondary tabs
-struct NotchSoftSurface<Content: View>: View {
-    var padding: CGFloat = 10
-    var cornerRadius: CGFloat = 12
-    @ViewBuilder var content: () -> Content
+/// Subtle tactile spring press feedback for Apple-native controls
+struct NotchPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.95
 
-    var body: some View {
-        content()
-            .padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(NotchTheme.softSurface)
-            )
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1.0)
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
+            .animation(NotchMotion.micro, value: configuration.isPressed)
     }
 }
 
-/// Sleek, whisper-thin Apple-style inline slider (icon + refined 5pt track that gently thickens on hover)
+/// Sleek, whisper-thin Apple-style inline slider (icon + refined track that gently thickens on hover)
 struct NotchSlimSlider: View {
     @Binding var value: Double
     var range: ClosedRange<Double> = 0...1
@@ -58,7 +65,6 @@ struct NotchSlimSlider: View {
     var accent: Color = .white
     var onIconTap: (() -> Void)? = nil
     var onEditingChanged: (Bool) -> Void = { _ in }
-    var onChange: (Double) -> Void
 
     @State private var isHovering = false
     @State private var isDragging = false
@@ -70,36 +76,37 @@ struct NotchSlimSlider: View {
     }
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Group {
                 if let onIconTap {
                     Button(action: onIconTap) {
                         Image(systemName: icon)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(isHovering ? 0.92 : 0.62))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(isHovering ? 1 : 0.76))
                             .frame(width: 15, alignment: .center)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NotchPressStyle())
+                    .accessibilityLabel(icon == "speaker.slash.fill" ? "Unmute" : "Mute")
                 } else {
                     Image(systemName: icon)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(isHovering ? 0.92 : 0.62))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(isHovering ? 1 : 0.76))
                         .frame(width: 15, alignment: .center)
                 }
             }
 
             GeometryReader { geo in
                 let width = max(1, geo.size.width)
-                let trackHeight: CGFloat = (isHovering || isDragging) ? 6.5 : 4.5
+                let trackHeight: CGFloat = (isHovering || isDragging) ? 7 : 5
 
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.white.opacity(0.14))
+                        .fill(Color.white.opacity(0.13))
                         .frame(height: trackHeight)
 
                     Capsule()
-                        .fill(accent.opacity(isHovering || isDragging ? 0.96 : 0.78))
-                        .frame(width: max(trackHeight, width * fraction), height: trackHeight)
+                        .fill(accent.opacity(isHovering || isDragging ? 0.95 : 0.76))
+                        .frame(width: width * fraction, height: trackHeight)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -111,7 +118,6 @@ struct NotchSlimSlider: View {
                             let pct = max(0, min(1, drag.location.x / width))
                             let newVal = range.lowerBound + pct * (range.upperBound - range.lowerBound)
                             value = newVal
-                            onChange(newVal)
                         }
                         .onEnded { _ in
                             isDragging = false
@@ -119,10 +125,21 @@ struct NotchSlimSlider: View {
                         }
                 )
             }
-            .frame(height: 18)
+            .frame(height: 22)
+            .accessibilityElement()
+            .accessibilityLabel(icon == "sun.max.fill" ? "Brightness" : "Volume")
+            .accessibilityValue("\(Int(fraction * 100)) percent")
+            .accessibilityAdjustableAction { direction in
+                let delta = (range.upperBound - range.lowerBound) * 0.05
+                switch direction {
+                case .increment: value = min(range.upperBound, value + delta)
+                case .decrement: value = max(range.lowerBound, value - delta)
+                @unknown default: break
+                }
+            }
         }
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) {
+            withAnimation(NotchMotion.micro) {
                 isHovering = hovering
             }
         }
@@ -132,8 +149,8 @@ struct NotchSlimSlider: View {
 /// Crisp artwork thumbnail with graceful source-aware gradient fallback
 struct MediaArtworkThumb: View {
     let track: NowPlayingTrack
-    var size: CGFloat = 44
-    var cornerRadius: CGFloat = 10
+    var size: CGFloat = 48
+    var cornerRadius: CGFloat = 11
 
     var body: some View {
         ZStack {
@@ -143,14 +160,15 @@ struct MediaArtworkThumb: View {
                     .aspectRatio(contentMode: .fill)
                     .frame(width: size, height: size)
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                    .transition(.opacity)
             } else {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(fallbackGradient)
                     .frame(width: size, height: size)
                     .overlay(
                         Image(systemName: fallbackSymbol)
-                            .font(.system(size: size * 0.36, weight: .semibold))
-                            .foregroundStyle(.white.opacity(track.hasContent ? 0.92 : 0.36))
+                            .font(.system(size: size * 0.35, weight: .semibold))
+                            .foregroundStyle(.white.opacity(track.hasContent ? 0.92 : 0.34))
                     )
             }
         }
@@ -158,6 +176,7 @@ struct MediaArtworkThumb: View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
         )
+        .animation(NotchMotion.gentleFade, value: track.artworkIdentifier)
     }
 
     private var fallbackSymbol: String {
@@ -171,7 +190,7 @@ struct MediaArtworkThumb: View {
         let src = track.sourceApp.lowercased()
         if src.contains("youtube") {
             return LinearGradient(
-                colors: [Color(red: 0.95, green: 0.18, blue: 0.20), Color(red: 0.55, green: 0.08, blue: 0.12)],
+                colors: [Color(red: 0.95, green: 0.18, blue: 0.20), Color(red: 0.52, green: 0.08, blue: 0.12)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -184,26 +203,26 @@ struct MediaArtworkThumb: View {
             )
         }
         return LinearGradient(
-            colors: [Color.white.opacity(0.11), Color.white.opacity(0.05)],
+            colors: [Color.white.opacity(0.10), Color.white.opacity(0.045)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
     }
 }
 
-/// Subtle animated 3-bar audio equalizer for live playing state
+/// Calm, organic 3-bar audio equalizer
 struct AudioEqualizerBars: View {
     var isPlaying: Bool
     var color: Color = .white
     var height: CGFloat = 11
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.12, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 0.09, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 1.8) {
+            HStack(alignment: .center, spacing: 2.0) {
                 ForEach(0..<3, id: \.self) { idx in
-                    let phase = t * (4.2 + Double(idx) * 1.1) + Double(idx) * 1.3
-                    let factor = isPlaying ? (0.32 + 0.68 * abs(sin(phase))) : 0.25
+                    let phase = t * (3.2 + Double(idx) * 0.85) + Double(idx) * 1.4
+                    let factor = isPlaying ? (0.30 + 0.70 * (0.5 + 0.5 * sin(phase))) : 0.24
                     Capsule()
                         .fill(color)
                         .frame(width: 2.0, height: max(3, height * factor))
@@ -214,7 +233,7 @@ struct AudioEqualizerBars: View {
     }
 }
 
-/// Pulsing live activity dot for running T3 agents
+/// Calm, tasteful breathing dot for running T3 agents & live alerts
 struct PulsingDot: View {
     var color: Color
     var size: CGFloat = 6
@@ -224,16 +243,16 @@ struct PulsingDot: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(color.opacity(0.35))
-                .frame(width: size * 2.1, height: size * 2.1)
-                .scaleEffect(pulse ? 1.25 : 0.7)
-                .opacity(pulse ? 0.05 : 0.65)
+                .fill(color.opacity(0.32))
+                .frame(width: size * 2.2, height: size * 2.2)
+                .scaleEffect(pulse ? 1.3 : 0.72)
+                .opacity(pulse ? 0.04 : 0.6)
             Circle()
                 .fill(color)
                 .frame(width: size, height: size)
         }
         .onAppear {
-            withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: false)) {
+            withAnimation(.easeInOut(duration: 1.75).repeatForever(autoreverses: false)) {
                 pulse = true
             }
         }
@@ -257,9 +276,9 @@ struct AppIconView: View {
 
 struct HoverIconButton: View {
     let symbol: String
-    var size: CGFloat = 11
+    var size: CGFloat = 13
     var active: Bool = false
-    var activeColor: Color = NotchTheme.appleBlue
+    var activeColor: Color = NotchTheme.accent
     var helpText: String = ""
     let action: () -> Void
 
@@ -268,43 +287,61 @@ struct HoverIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(active ? activeColor : Color.white.opacity(isHovering ? 0.95 : 0.56))
-                .frame(width: 24, height: 22)
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(active ? activeColor : Color.white.opacity(isHovering ? 1 : 0.70))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
                 .background(
                     Circle()
                         .fill(active ? activeColor.opacity(0.16) : (isHovering ? Color.white.opacity(0.10) : Color.clear))
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(NotchPressStyle(scale: 0.90))
         .help(helpText)
-        .onHover { isHovering = $0 }
+        .accessibilityLabel(helpText)
+        .onHover { h in
+            withAnimation(NotchMotion.micro) {
+                isHovering = h
+            }
+        }
     }
 }
 
-/// Clean floating icon dock button with subtle scale-on-hover (no heavy box!)
-struct FloatingAppDockButton: View {
-    let item: MenuBarAppItem
-    let action: () -> Void
-
-    @State private var isHovering = false
+struct VolumeControl: View {
+    let state: NotchState
 
     var body: some View {
-        Button(action: action) {
-            AppIconView(image: item.icon, size: 19, cornerRadius: 5)
-                .padding(3)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isHovering ? Color.white.opacity(0.13) : Color.clear)
-                )
-                .scaleEffect(isHovering ? 1.08 : 1.0)
+        let media = state.media
+        NotchSlimSlider(
+            value: Binding(get: { Double(media.isMuted ? 0 : media.volume) },
+                           set: { media.setVolume(Float($0)) }),
+            icon: media.isMuted || media.volume < 0.02 ? "speaker.slash.fill" : "speaker.wave.2.fill",
+            onIconTap: { media.setMuted(!media.isMuted) },
+            onEditingChanged: { state.isInteractingWithControl = $0 }
+        )
+    }
+}
+
+struct UsageMeter: View {
+    let percent: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            let count = max(1, Int(geo.size.width / 4))
+            let fill = min(1, max(0, percent / 100))
+            Color.white.opacity(0.16)
+                .overlay(alignment: .leading) {
+                    NotchTheme.usageColor(for: percent)
+                        .frame(width: geo.size.width * fill)
+                        .animation(NotchMotion.tabSwitch, value: fill)
+                }
+                .mask {
+                    HStack(spacing: 1.5) {
+                        ForEach(0..<count, id: \.self) { _ in RoundedRectangle(cornerRadius: 1) }
+                    }
+                }
         }
-        .buttonStyle(.plain)
-        .help(item.name)
-        .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) {
-                isHovering = hovering
-            }
-        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
     }
 }

@@ -92,10 +92,26 @@ struct T3AgentRun: Identifiable, Equatable {
 @Observable
 final class T3CodeService {
     var providerLimits: [T3ProviderLimit] = []
+    private(set) var lowLimits: [T3LowLimit] = []
     var activeRuns: [T3AgentRun] = []
+
+    var activeThreads: [T3AgentRun] {
+        var seen = Set<String>()
+        return activeRuns.filter { seen.insert($0.threadId).inserted }
+    }
+
     var recentRuns: [T3AgentRun] = []
     var pendingApprovalsCount: Int = 0
     var lastRefreshedAt: Date?
+
+    @ObservationIgnored private var limitMonitor = T3LimitMonitor()
+    @ObservationIgnored var onLowLimits: (([T3LowLimit]) -> Void)?
+    @ObservationIgnored var onRunCompleted: ((T3AgentRun) -> Void)?
+    @ObservationIgnored var onApprovalRequested: ((T3AgentRun) -> Void)?
+
+    @ObservationIgnored private var hasLoadedInitialRuns = false
+    @ObservationIgnored private var previouslyRunningByID: [String: T3AgentRun] = [:]
+    @ObservationIgnored private var previouslyNotifiedApprovalThreads: Set<String> = []
 
     private let cachesURL: URL
     private let stateDBURL: URL
@@ -124,7 +140,7 @@ final class T3CodeService {
         startWatchingCaches()
         refresh()
 
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 3.5, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.refresh()
             }
@@ -166,8 +182,12 @@ final class T3CodeService {
         bgQueue.async { [weak self] in
             let parsed = Self.loadLimitsFromCaches(directory: dir)
             Task { @MainActor [weak self] in
-                self?.providerLimits = parsed
-                self?.lastRefreshedAt = Date()
+                guard let self else { return }
+                self.providerLimits = parsed
+                let result = self.limitMonitor.update(parsed)
+                self.lowLimits = result.low
+                self.lastRefreshedAt = Date()
+                if !result.newlyLow.isEmpty { self.onLowLimits?(result.newlyLow) }
             }
         }
     }
@@ -175,11 +195,53 @@ final class T3CodeService {
     func refreshRuns() {
         let dbURL = stateDBURL
         bgQueue.async { [weak self] in
-            let (active, recent, pendingCount) = Self.loadRunsFromSQLite(dbURL: dbURL)
+            let (active, recent, pendingCount, allFetched) = Self.loadRunsFromSQLite(dbURL: dbURL)
             Task { @MainActor [weak self] in
-                self?.activeRuns = active
-                self?.recentRuns = recent
-                self?.pendingApprovalsCount = pendingCount
+                guard let self else { return }
+
+                if self.hasLoadedInitialRuns {
+                    let activeIDs = Set(active.map(\.id))
+                    let fetchedByID = Dictionary(uniqueKeysWithValues: allFetched.map { ($0.id, $0) })
+
+                    // Detect any previously running T3 task that has now finished!
+                    for (prevID, prevRun) in self.previouslyRunningByID where !activeIDs.contains(prevID) {
+                        if let updated = fetchedByID[prevID], !updated.isRunning {
+                            if updated.status == "completed" || updated.status == "failed" || updated.status == "interrupted" {
+                                self.onRunCompleted?(updated)
+                            }
+                        } else {
+                            // Run left active list without being in top 16 recent; emit completed fallback
+                            let finished = T3AgentRun(
+                                id: prevRun.id,
+                                threadId: prevRun.threadId,
+                                threadTitle: prevRun.threadTitle,
+                                projectTitle: prevRun.projectTitle,
+                                status: "completed",
+                                provider: prevRun.provider,
+                                model: prevRun.model,
+                                startedAt: prevRun.startedAt,
+                                completedAt: Date(),
+                                hasPendingApproval: false
+                            )
+                            self.onRunCompleted?(finished)
+                        }
+                    }
+
+                    // Detect newly arriving approval requests on active runs
+                    let currentApprovalThreads = Set(active.filter(\.hasPendingApproval).map(\.threadId))
+                    for run in active where run.hasPendingApproval && !self.previouslyNotifiedApprovalThreads.contains(run.threadId) {
+                        self.onApprovalRequested?(run)
+                    }
+                    self.previouslyNotifiedApprovalThreads = currentApprovalThreads
+                } else {
+                    self.hasLoadedInitialRuns = true
+                    self.previouslyNotifiedApprovalThreads = Set(active.filter(\.hasPendingApproval).map(\.threadId))
+                }
+
+                self.previouslyRunningByID = Dictionary(uniqueKeysWithValues: active.map { ($0.id, $0) })
+                self.activeRuns = active
+                self.recentRuns = recent
+                self.pendingApprovalsCount = pendingCount
             }
         }
     }
@@ -239,14 +301,7 @@ final class T3CodeService {
                 guard let id = w["id"] as? String,
                       let label = w["label"] as? String else { continue }
                 let kind = (w["kind"] as? String) ?? "session"
-                let used: Double
-                if let d = w["usedPercent"] as? Double {
-                    used = d
-                } else if let i = w["usedPercent"] as? Int {
-                    used = Double(i)
-                } else {
-                    used = 0
-                }
+                guard let used = w["usedPercent"] as? Double, used.isFinite else { continue }
                 let resetsAt = parseDate(w["resetsAt"] as? String)
                 let mins = w["windowDurationMins"] as? Int
                 windows.append(
@@ -284,16 +339,16 @@ final class T3CodeService {
         }
     }
 
-    private nonisolated static func loadRunsFromSQLite(dbURL: URL) -> ([T3AgentRun], [T3AgentRun], Int) {
+    private nonisolated static func loadRunsFromSQLite(dbURL: URL) -> ([T3AgentRun], [T3AgentRun], Int, [T3AgentRun]) {
         guard FileManager.default.fileExists(atPath: dbURL.path) else {
-            return ([], [], 0)
+            return ([], [], 0, [])
         }
 
         var db: OpaquePointer?
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX
         guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK, let db else {
             if let db { sqlite3_close(db) }
-            return ([], [], 0)
+            return ([], [], 0, [])
         }
         defer { sqlite3_close(db) }
         sqlite3_busy_timeout(db, 300)
@@ -341,6 +396,7 @@ final class T3CodeService {
         var stmt: OpaquePointer?
         var active: [T3AgentRun] = []
         var recent: [T3AgentRun] = []
+        var allFetched: [T3AgentRun] = []
         var seenRecentThreads: Set<String> = []
 
         if sqlite3_prepare_v2(db, runsSQL, -1, &stmt, nil) == SQLITE_OK {
@@ -368,6 +424,7 @@ final class T3CodeService {
                     hasPendingApproval: pendingByThread.contains(threadId)
                 )
 
+                allFetched.append(run)
                 if run.isRunning {
                     active.append(run)
                 } else if !seenRecentThreads.contains(threadId) && recent.count < 6 {
@@ -378,7 +435,7 @@ final class T3CodeService {
         }
         sqlite3_finalize(stmt)
 
-        return (active, recent, pendingByThread.count)
+        return (active, recent, pendingByThread.count, allFetched)
     }
 
     private nonisolated static func columnString(_ stmt: OpaquePointer?, _ index: Int32) -> String? {

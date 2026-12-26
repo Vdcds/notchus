@@ -7,12 +7,12 @@ struct NotchGeometry: Equatable {
     let physicalNotchWidth: CGFloat
     let physicalNotchHeight: CGFloat
 
-    static let panelMaxWidth: CGFloat = 580
-    static let panelMaxHeight: CGFloat = 310
+    static let panelMaxWidth: CGFloat = 708
+    static let panelMaxHeight: CGFloat = 368
 
-    static let expandedWidth: CGFloat = 532
-    static let expandedHeight: CGFloat = 228
-    static let expandedCompactHeight: CGFloat = 220
+    static let expandedWidth: CGFloat = 642
+    static let expandedHeight: CGFloat = 312
+    static let toolbarHeight: CGFloat = 38
 
     /// Top-center x coordinate of the screen
     var centerX: CGFloat {

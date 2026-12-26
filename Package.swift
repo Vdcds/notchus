@@ -26,7 +26,8 @@ let package = Package(
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("AVFoundation"),
-                .linkedFramework("Speech")
+                .linkedFramework("Speech"),
+                .linkedFramework("EventKit")
             ]
         )
     ]

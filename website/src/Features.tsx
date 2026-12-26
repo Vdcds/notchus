@@ -25,8 +25,8 @@ const chapters = [
     ),
     body: (
       <>
-        That small patch of black glass already houses a camera. Now it can show a playing track or a
-        running agent, too. Notchus measures your display and curves into the bezel, keeping the lens clear.
+        Home shows your current Space, active threads and open tasks. Start a focus timer and the dial
+        counts down. Play or pause your music right below it.
       </>
     ),
     note: (
@@ -65,8 +65,8 @@ const chapters = [
     ),
     body: (
       <>
-        Keep writing while your agents run. See five-hour and weekly quotas, time to reset, and live
-        progress. When a run needs approval, jump straight into T3 Code.
+        Get a heads-up when any tracked AI quota drops below 20% remaining. Check when it resets,
+        follow active threads and see when a run finishes or needs approval.
       </>
     ),
     note: <>Notchus reads T3 Code’s existing local caches and state in read-only mode.</>,

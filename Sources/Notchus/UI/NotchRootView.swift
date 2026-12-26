@@ -3,6 +3,8 @@ import SwiftUI
 struct NotchRootView: View {
     @Bindable var state: NotchState
     @Namespace private var tabNamespace
+    @State private var hoveredTab: NotchTab?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var surfaceSize: CGSize {
         state.currentSurfaceSize
@@ -11,16 +13,39 @@ struct NotchRootView: View {
     private var topEarRadius: CGFloat {
         switch state.mode {
         case .collapsed: return state.hasLiveAmbientActivity ? 9 : 6
-        case .peekingSpaces, .dictating: return 11
-        case .expanded: return 13
+        case .peekingSpaces, .notifyingAlert, .dictating: return 12
+        case .expanded: return 15
         }
     }
 
     private var bottomCornerRadius: CGFloat {
         switch state.mode {
         case .collapsed: return state.hasLiveAmbientActivity ? 11 : 10
-        case .peekingSpaces, .dictating: return 20
-        case .expanded: return 22
+        case .peekingSpaces, .notifyingAlert, .dictating: return 21
+        case .expanded: return 31
+        }
+    }
+
+    private var borderAccentColor: Color {
+        switch state.mode {
+        case .dictating:
+            return NotchTheme.coral.opacity(0.42)
+        case .notifyingAlert:
+            return alertAccentColor.opacity(0.45)
+        case .expanded:
+            return Color.white.opacity(0.11)
+        default:
+            return Color.white.opacity(0.05)
+        }
+    }
+
+    private var alertAccentColor: Color {
+        switch state.activeAlert?.kind {
+        case .t3Failed: return NotchTheme.coral
+        case .t3ApprovalNeeded, .timerFinished: return NotchTheme.amber
+        case .upcomingMeeting: return Color(red: 0.95, green: 0.65, blue: 0.35)
+        case .reminderDue: return Color(red: 0.72, green: 0.67, blue: 0.86)
+        default: return NotchTheme.emerald
         }
     }
 
@@ -35,35 +60,43 @@ struct NotchRootView: View {
                                 LinearGradient(
                                     colors: [
                                         Color.white.opacity(0.01),
-                                        state.mode == .dictating
-                                            ? NotchTheme.coral.opacity(0.38)
-                                            : Color.white.opacity(state.mode == .expanded ? 0.10 : 0.05)
+                                        borderAccentColor
                                     ],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 ),
-                                lineWidth: state.mode == .dictating ? 0.8 : 0.5
+                                lineWidth: (state.mode == .dictating || state.mode == .notifyingAlert) ? 0.85 : 0.55
                             )
                     )
                     .shadow(
-                        color: Color.black.opacity(state.mode == .collapsed ? 0.22 : 0.52),
-                        radius: state.mode == .expanded ? 20 : 12,
+                        color: Color.black.opacity(state.mode == .collapsed ? 0.20 : 0.54),
+                        radius: state.mode == .expanded ? 24 : 14,
                         x: 0,
-                        y: state.mode == .expanded ? 8 : 4
+                        y: state.mode == .expanded ? 10 : 5
                     )
 
-                contentForMode
-                    .frame(width: surfaceSize.width, height: surfaceSize.height, alignment: .top)
-                    .clipShape(NotchShape(topEarRadius: topEarRadius, bottomCornerRadius: bottomCornerRadius))
+                VStack(spacing: 0) {
+                    contentForMode
+                        .frame(width: state.baseSurfaceSize.width, height: state.baseSurfaceSize.height, alignment: .top)
+                    if let notice = state.limitNotices.first {
+                        limitStrip(notice)
+                            .transition(.opacity)
+                    }
+                }
+                .frame(width: surfaceSize.width, height: surfaceSize.height, alignment: .top)
+                .clipShape(NotchShape(topEarRadius: topEarRadius, bottomCornerRadius: bottomCornerRadius))
             }
             .frame(width: surfaceSize.width, height: surfaceSize.height)
-            .animation(.spring(response: 0.32, dampingFraction: 0.82), value: state.mode)
-            .animation(.spring(response: 0.28, dampingFraction: 0.84), value: state.showSettings)
-            .animation(.spring(response: 0.28, dampingFraction: 0.84), value: state.isSearching)
-            .animation(.spring(response: 0.28, dampingFraction: 0.84), value: state.activeTab)
-            .animation(.spring(response: 0.28, dampingFraction: 0.84), value: state.teleprompter.isCompactEyeLine)
-            .animation(.spring(response: 0.28, dampingFraction: 0.84), value: state.teleprompter.isEditing)
-            .animation(.spring(response: 0.30, dampingFraction: 0.85), value: state.hasLiveAmbientActivity)
+            .animation(NotchMotion.morph, value: state.mode)
+            .animation(NotchMotion.tabSwitch, value: state.limitNotices.isEmpty)
+            .animation(NotchMotion.tabSwitch, value: state.showSettings)
+            .animation(NotchMotion.tabSwitch, value: state.isSearching)
+            .animation(NotchMotion.tabSwitch, value: state.activeTab)
+            .animation(NotchMotion.tabSwitch, value: state.teleprompter.isCompactEyeLine)
+            .animation(NotchMotion.tabSwitch, value: state.teleprompter.isEditing)
+            .animation(NotchMotion.tabSwitch, value: state.todos.isAddingNew)
+            .animation(NotchMotion.morph, value: state.hasLiveAmbientActivity)
+            .animation(NotchMotion.morph, value: state.clock.hasActiveClockForWings)
 
             Spacer(minLength: 0)
         }
@@ -73,6 +106,7 @@ struct NotchRootView: View {
             alignment: .top
         )
         .preferredColorScheme(.dark)
+        .transaction { if reduceMotion { $0.disablesAnimations = true; $0.animation = nil } }
     }
 
     @ViewBuilder
@@ -80,81 +114,325 @@ struct NotchRootView: View {
         switch state.mode {
         case .collapsed:
             collapsedContent
+                .transition(.opacity)
         case .peekingSpaces:
             fullScreenSpacePeekContent
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+        case .notifyingAlert:
+            unifiedAlertBannerContent
+                .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
         case .dictating:
             liveDictationPillContent
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
         case .expanded:
             expandedCommandCenter
+                .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
         }
     }
 
-    // MARK: - Collapsed Live Wings
+    private func limitStrip(_ notice: T3LowLimit) -> some View {
+        let canOpen = state.mode != .dictating && state.mode != .notifyingAlert && !state.teleprompter.isPlaying
+        return Button { state.openUsageLimits() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text("\(notice.provider) · \(notice.window.label)")
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Text("\(notice.remainingText) left").bold().fixedSize()
+                if state.limitNotices.count > 1 {
+                    Text("+\(state.limitNotices.count - 1) more").fixedSize()
+                }
+                if canOpen { Image(systemName: "chevron.right").font(.system(size: 10)) }
+            }
+            .padding(.horizontal, 12)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(NotchTheme.amber)
+            .frame(height: 32)
+            .background(NotchTheme.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(NotchPressStyle(scale: 0.99))
+        .disabled(!canOpen)
+        .help(state.limitNotices.map(\.summary).joined(separator: "\n"))
+        .padding(.horizontal, 24)
+        .frame(height: NotchState.limitNoticeHeight, alignment: .top)
+    }
+
+    // MARK: - Collapsed Live Wings (Media / Live Timer / T3 / Spaces)
 
     private var collapsedContent: some View {
         HStack(spacing: 0) {
             if state.hasLiveAmbientActivity {
+                let wingWidth: CGFloat = state.clock.hasActiveClockForWings ? 66 : 52
+
+                // LEFT WING
                 HStack(spacing: 5) {
                     if state.dictation.isRecording {
                         PulsingDot(color: NotchTheme.coral, size: 5.5)
                         Image(systemName: "mic.fill")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(NotchTheme.coral)
+                    } else if state.clock.hasActiveClockForWings {
+                        Image(systemName: state.clock.isTimerRunning ? "timer" : "stopwatch")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(state.clock.isTimerRunning ? NotchTheme.amber : NotchTheme.emerald)
+                        Text(state.clock.compactWingText)
+                            .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(state.clock.isTimerRunning ? NotchTheme.amber : NotchTheme.emerald)
+                            .contentTransition(.numericText())
                     } else if state.media.track.isPlaying || state.media.isAudioActiveOnSystem {
                         if state.media.track.hasContent {
                             MediaArtworkThumb(track: state.media.track, size: 15, cornerRadius: 3.5)
                         }
                         AudioEqualizerBars(isPlaying: true, color: NotchTheme.emerald, height: 9.5)
+                    } else if !state.t3Code.activeRuns.isEmpty {
+                        MiniCDSSpriteView(mood: .sipping, height: 22, interactive: false)
                     } else if state.spaces.isCurrentSpaceFullScreen, let current = state.spaces.currentSpace {
                         Text("\(current.index)")
                             .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.black)
                             .frame(width: 15, height: 15)
-                            .background(Circle().fill(NotchTheme.appleBlue.opacity(0.85)))
+                            .background(Circle().fill(NotchTheme.accent.opacity(0.85)))
                         if let app = current.primaryApp {
                             AppIconView(image: app.icon, size: 13.5, cornerRadius: 3)
                         }
                     }
                 }
-                .frame(width: 50, alignment: .trailing)
+                .frame(width: wingWidth, alignment: .trailing)
                 .padding(.trailing, 4)
 
                 Color.clear
                     .frame(width: state.geometry.physicalNotchWidth + 8)
 
+                // RIGHT WING
                 HStack(spacing: 5) {
                     if state.t3Code.pendingApprovalsCount > 0 {
                         PulsingDot(color: NotchTheme.amber, size: 5)
                         Text("\(state.t3Code.pendingApprovalsCount)")
                             .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(NotchTheme.amber)
+                            .contentTransition(.numericText())
                     } else if !state.t3Code.activeRuns.isEmpty {
                         PulsingDot(color: NotchTheme.emerald, size: 5)
-                        Text("\(state.t3Code.activeRuns.count)")
+                        Text("\(state.t3Code.activeThreads.count)")
                             .font(.system(size: 9.5, weight: .semibold, design: .rounded).monospacedDigit())
                             .foregroundStyle(Color.white.opacity(0.85))
+                            .contentTransition(.numericText())
+                    } else if state.todos.dueCount > 0 {
+                        PulsingDot(color: NotchTheme.coral, size: 4.5)
+                        Image(systemName: "bell.fill")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(NotchTheme.coral)
                     } else if state.spaces.isCurrentSpaceFullScreen && state.spaces.spaces.count > 1 {
                         HStack(spacing: 3) {
                             ForEach(state.spaces.spaces.prefix(5)) { sp in
                                 Circle()
-                                    .fill(sp.isCurrent ? NotchTheme.appleBlue : Color.white.opacity(0.28))
+                                    .fill(sp.isCurrent ? NotchTheme.accent : Color.white.opacity(0.28))
                                     .frame(width: sp.isCurrent ? 5.5 : 4, height: sp.isCurrent ? 5.5 : 4)
                             }
                         }
                     }
                 }
-                .frame(width: 50, alignment: .leading)
+                .frame(width: wingWidth, alignment: .leading)
                 .padding(.leading, 4)
             }
         }
         .frame(height: max(state.geometry.physicalNotchHeight, 32))
     }
 
-    // MARK: - Live Global Dictation Pill (Non-Activating so Cursor Stays Focused!)
+    // MARK: - Expressive MiniCDS Illustrated Alert Card (Meetings / T3 / Timer / Reminders)
+
+    private var unifiedAlertBannerContent: some View {
+        let alert = state.activeAlert
+        let warmTangerine = Color(red: 0.94, green: 0.64, blue: 0.34)
+        let mood: MiniCDSMood = {
+            switch alert?.kind {
+            case .t3Completed: return .celebrate
+            case .upcomingMeeting, .t3ApprovalNeeded, .reminderDue: return .waveTalk
+            case .timerFinished: return .celebrate
+            case .t3Failed: return .waveTalk
+            default: return .idleChill
+            }
+        }()
+        let tileColor: Color = {
+            switch alert?.kind {
+            case .upcomingMeeting: return Color(red: 0.96, green: 0.80, blue: 0.71) // Warm peach blush
+            case .t3Completed: return Color(red: 0.74, green: 0.86, blue: 0.78)     // Sage mint
+            case .t3ApprovalNeeded: return Color(red: 0.96, green: 0.86, blue: 0.68)
+            case .t3Failed: return Color(red: 0.95, green: 0.74, blue: 0.72)
+            case .timerFinished: return Color(red: 0.97, green: 0.82, blue: 0.68)
+            case .reminderDue: return Color(red: 0.77, green: 0.73, blue: 0.87)     // Dusty lavender
+            default: return Color(red: 0.96, green: 0.80, blue: 0.71)
+            }
+        }()
+        let badgeSymbol: String = {
+            switch alert?.kind {
+            case .upcomingMeeting: return "calendar"
+            case .timerFinished: return "timer"
+            case .reminderDue: return "bell.fill"
+            default: return "cpu"
+            }
+        }()
+
+        return VStack(spacing: 0) {
+            // Subtle top clearance for physical MacBook camera notch + dismiss button
+            HStack {
+                Spacer()
+                Button {
+                    state.dismissAlert()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(Color.white.opacity(0.42))
+                        .frame(width: 18, height: 18)
+                        .background(Circle().fill(Color.white.opacity(0.08)))
+                }
+                .buttonStyle(NotchPressStyle())
+                .padding(.trailing, 16)
+            }
+            .frame(height: max(28, state.geometry.physicalNotchHeight - 2))
+
+            // Main Illustrated Card Layout (matching the warm companion card aesthetic!)
+            HStack(spacing: 15) {
+                MiniCDSBadgeTile(
+                    mood: mood,
+                    tileColor: tileColor,
+                    badgeSymbol: badgeSymbol,
+                    size: 64
+                )
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(alert?.headline ?? "Notification")
+                        .font(.system(size: 15.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
+                    Text(alert?.subtitle ?? "")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                        .lineLimit(1)
+
+                    Spacer(minLength: 3)
+
+                    // Warm tactile pill CTA right below subtitle
+                    switch alert?.kind {
+                    case .upcomingMeeting(let meeting):
+                        Button {
+                            state.calendar.openMeeting(meeting)
+                            state.dismissAlert()
+                        } label: {
+                            HStack(spacing: 5.5) {
+                                Image(systemName: "video.fill")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text(meeting.joinLabel)
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(Color(red: 0.10, green: 0.08, blue: 0.06))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(warmTangerine))
+                        }
+                        .buttonStyle(NotchPressStyle())
+
+                    case .timerFinished:
+                        HStack(spacing: 7) {
+                            Button {
+                                state.clock.snoozeTimerOneMinute()
+                                state.dismissAlert()
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 10, weight: .bold))
+                                    Text("1 min")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                }
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5.5)
+                                .background(Capsule().fill(warmTangerine))
+                            }
+                            .buttonStyle(NotchPressStyle())
+
+                            Button {
+                                state.dismissAlert()
+                            } label: {
+                                Text("Done")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 5.5)
+                                    .background(Capsule().fill(Color.white.opacity(0.12)))
+                            }
+                            .buttonStyle(NotchPressStyle())
+                        }
+
+                    case .reminderDue(let todoID):
+                        HStack(spacing: 7) {
+                            Button {
+                                state.todos.completeByID(todoID)
+                                state.dismissAlert()
+                            } label: {
+                                HStack(spacing: 4.5) {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                    Text("Mark Done")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                }
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5.5)
+                                .background(Capsule().fill(Color(red: 0.67, green: 0.85, blue: 0.74)))
+                            }
+                            .buttonStyle(NotchPressStyle())
+
+                            Button {
+                                state.todos.snooze(todoID, minutes: 10)
+                                state.dismissAlert()
+                            } label: {
+                                Text("10m")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5.5)
+                                    .background(Capsule().fill(Color.white.opacity(0.12)))
+                            }
+                            .buttonStyle(NotchPressStyle())
+                        }
+
+                    default:
+                        Button {
+                            state.t3Code.openT3Code()
+                            state.dismissAlert()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "cpu")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text(alert?.kind == .t3ApprovalNeeded ? "Respond in T3" : "Open T3 Code")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                            }
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule()
+                                    .fill(alert?.kind == .t3ApprovalNeeded ? warmTangerine : Color(red: 0.67, green: 0.86, blue: 0.74))
+                            )
+                        }
+                        .buttonStyle(NotchPressStyle())
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 2)
+            .padding(.bottom, 16)
+        }
+    }
+
+    // MARK: - Live Global Dictation Pill
 
     private var liveDictationPillContent: some View {
         VStack(spacing: 0) {
-            // Top bar flanking physical camera notch
             HStack {
                 HStack(spacing: 6) {
                     if state.dictation.isRecording {
@@ -171,12 +449,11 @@ struct NotchRootView: View {
                             .foregroundStyle(NotchTheme.emerald)
                     }
                 }
-                .padding(.leading, 20)
+                .padding(.leading, 22)
 
                 Spacer()
 
-                // Right of camera: Cancel + Done/Insert
-                HStack(spacing: 6) {
+                HStack(spacing: 7) {
                     if state.dictation.isRecording {
                         Button {
                             state.cancelDictation()
@@ -184,11 +461,10 @@ struct NotchRootView: View {
                             Image(systemName: "xmark")
                                 .font(.system(size: 9.5, weight: .bold))
                                 .foregroundStyle(NotchTheme.subtleText)
-                                .frame(width: 22, height: 20)
+                                .frame(width: 22, height: 22)
                                 .background(Circle().fill(Color.white.opacity(0.09)))
                         }
-                        .buttonStyle(.plain)
-                        .help("Cancel (Esc)")
+                        .buttonStyle(NotchPressStyle())
 
                         Button {
                             state.toggleDictation()
@@ -199,48 +475,44 @@ struct NotchRootView: View {
                                 Text("Insert")
                                     .font(.system(size: 10, weight: .semibold))
                             }
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3.5)
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
                             .background(Capsule().fill(NotchTheme.coral))
                         }
-                        .buttonStyle(.plain)
-                        .help("Stop & insert at cursor (⌃⌥D)")
+                        .buttonStyle(NotchPressStyle())
                     } else if state.dictation.needsAccessibilityForAutoPaste {
                         Button("Enable Auto-Type") {
                             state.menuBarApps.requestAccessibilityPermission()
                         }
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(NotchTheme.amber)
-                        .buttonStyle(.plain)
+                        .buttonStyle(NotchPressStyle())
                     }
                 }
-                .padding(.trailing, 18)
+                .padding(.trailing, 20)
             }
             .frame(height: max(32, state.geometry.physicalNotchHeight))
 
-            // Live Waveform + Real-Time Spoken Transcript
-            HStack(spacing: 12) {
-                // Reactive 9-bar microphone visualizer
+            HStack(spacing: 14) {
                 HStack(alignment: .center, spacing: 2.5) {
                     ForEach(Array(state.dictation.waveformLevels.enumerated()), id: \.offset) { _, lvl in
                         Capsule()
                             .fill(state.dictation.isRecording ? NotchTheme.coral : NotchTheme.emerald)
                             .frame(width: 2.5, height: max(4, 26 * lvl))
-                            .animation(.easeOut(duration: 0.08), value: lvl)
+                            .animation(.easeOut(duration: 0.09), value: lvl)
                     }
                 }
                 .frame(width: 44, height: 28)
 
-                // Streaming transcript right inside the notch
                 VStack(alignment: .leading, spacing: 2) {
                     if let status = state.dictation.statusMessage, !state.dictation.isRecording {
                         Text(status)
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.9))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.92))
                             .lineLimit(2)
                     } else if state.dictation.liveTranscript.isEmpty {
-                        Text("Speak now — text appears here and inserts at your cursor…")
+                        Text("Speak to dictate…")
                             .font(.system(size: 11.5, weight: .regular))
                             .foregroundStyle(NotchTheme.subtleText)
                             .lineLimit(2)
@@ -254,9 +526,9 @@ struct NotchRootView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 14)
+            .padding(.horizontal, 22)
+            .padding(.top, 9)
+            .padding(.bottom, 15)
         }
     }
 
@@ -268,52 +540,52 @@ struct NotchRootView: View {
                 if let current = state.spaces.currentSpace {
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(NotchTheme.appleBlue)
+                            .fill(NotchTheme.accent)
                             .frame(width: 5.5, height: 5.5)
                         Text("Space \(current.index)")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(Color.white.opacity(0.88))
                     }
-                    .padding(.leading, 18)
+                    .padding(.leading, 20)
                 }
                 Spacer()
                 Text("Desktops")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(NotchTheme.subtleText)
-                    .padding(.trailing, 18)
+                    .padding(.trailing, 20)
             }
             .frame(height: state.geometry.physicalNotchHeight)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 ForEach(state.spaces.spaces.prefix(6)) { space in
                     Button {
                         state.spaces.switchTo(space: space)
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 5.5) {
                             Text("\(space.index)")
                                 .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
                                 .foregroundStyle(space.isCurrent ? .white : NotchTheme.subtleText)
                             if let app = space.primaryApp {
-                                AppIconView(image: app.icon, size: 14, cornerRadius: 3.5)
+                                AppIconView(image: app.icon, size: 14.5, cornerRadius: 3.5)
                             }
                             Text(space.shortLabel)
                                 .font(.system(size: 11, weight: space.isCurrent ? .semibold : .medium))
                                 .foregroundStyle(space.isCurrent ? .white : Color.white.opacity(0.76))
                                 .lineLimit(1)
                         }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5.5)
                         .background(
                             Capsule()
-                                .fill(space.isCurrent ? NotchTheme.appleBlue.opacity(0.28) : Color.white.opacity(0.06))
+                                .fill(space.isCurrent ? NotchTheme.accent.opacity(0.28) : Color.white.opacity(0.06))
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NotchPressStyle())
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 4)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 20)
+            .padding(.top, 5)
+            .padding(.bottom, 12)
         }
     }
 
@@ -322,132 +594,176 @@ struct NotchRootView: View {
     private var expandedCommandCenter: some View {
         VStack(spacing: 0) {
             expandedHeaderBar
-                .frame(height: max(32, state.geometry.physicalNotchHeight))
-                .padding(.horizontal, 18)
+                .frame(height: max(NotchGeometry.toolbarHeight, state.geometry.physicalNotchHeight + 4))
 
-            Group {
+            if !state.showsHome && !state.usesCompactPrompt && !state.isSearching && !state.showSettings {
+                navigationBar
+                    .padding(.top, 2)
+            }
+
+            ZStack {
                 if state.showSettings {
                     SettingsInlineView(state: state)
+                        .id("settings")
+                        .transition(.opacity.combined(with: .offset(y: 4)))
                 } else if state.isSearching {
                     QuickSearchView(state: state)
+                        .id("search")
+                        .transition(.opacity.combined(with: .offset(y: 4)))
                 } else {
-                    switch state.activeTab {
-                    case .overview:
-                        OverviewView(state: state)
-                    case .media:
-                        MediaTabView(state: state)
-                    case .agents:
-                        AgentsTabView(state: state)
-                    case .spaces:
-                        SpacesTabView(state: state)
-                    case .teleprompter:
-                        TeleprompterView(state: state)
-                    case .tray:
-                        TrayMonitorsTabView(state: state)
-                    }
+                    tabContentView
+                        .id(state.activeTab)
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 6)
-            .padding(.bottom, 12)
+            .animation(NotchMotion.tabSwitch, value: state.activeTab)
+            .animation(NotchMotion.tabSwitch, value: state.showSettings)
+            .animation(NotchMotion.tabSwitch, value: state.isSearching)
+            .padding(.top, state.usesCompactPrompt ? 0 : (state.showsHome ? 6 : 12))
+            .padding(.bottom, state.showsHome ? 10 : 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .transition(.opacity)
+        }
+        .padding(.horizontal, 32)
+    }
+
+    @ViewBuilder
+    private var tabContentView: some View {
+        switch state.activeTab {
+        case .overview:
+            OverviewView(state: state)
+        case .media:
+            MediaTabView(state: state)
+        case .agents:
+            AgentsTabView(state: state)
+        case .clock:
+            ClockTabView(state: state)
+        case .todos:
+            TodosTabView(state: state)
+        case .spaces:
+            SpacesTabView(state: state)
+        case .teleprompter:
+            TeleprompterView(state: state)
+        case .tray:
+            TrayMonitorsTabView(state: state)
         }
     }
 
     private var expandedHeaderBar: some View {
         HStack(spacing: 0) {
-            // LEFT WING: Minimal borderless icon tabs (never behind camera)
-            HStack(spacing: 2) {
-                ForEach(NotchTab.allCases) { tab in
-                    let selected = !state.isSearching && !state.showSettings && state.activeTab == tab
-                    Button {
-                        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                            state.isSearching = false
-                            state.showSettings = false
-                            state.activeTab = tab
-                        }
-                    } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: tab.symbol)
-                                .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                                .foregroundStyle(selected ? .white : Color.white.opacity(0.46))
-                                .frame(width: 24, height: 22)
-                                .background {
-                                    if selected {
-                                        Capsule()
-                                            .fill(Color.white.opacity(0.14))
-                                            .matchedGeometryEffect(id: "activeTabPill", in: tabNamespace)
-                                    }
-                                }
-
-                            if tab == .agents && (!state.t3Code.activeRuns.isEmpty || state.t3Code.pendingApprovalsCount > 0) {
-                                Circle()
-                                    .fill(state.t3Code.pendingApprovalsCount > 0 ? NotchTheme.amber : NotchTheme.emerald)
-                                    .frame(width: 4.5, height: 4.5)
-                                    .offset(x: -2.5, y: 3)
+            HStack(spacing: 8) {
+                if state.usesCompactPrompt {
+                    Button { state.selectTab(.overview) } label: {
+                        Label("Home", systemImage: "chevron.left")
+                    }
+                    .buttonStyle(NotchPressStyle())
+                } else {
+                    MiniCDSSpriteView(mood: state.t3Code.activeRuns.isEmpty ? .idleChill : .sipping,
+                                      height: 29, interactive: true)
+                    TimelineView(.everyMinute) { context in
+                        HStack(spacing: 8) {
+                            Button { state.selectTab(.clock) } label: {
+                                Text(context.date, style: .time).monospacedDigit()
+                            }
+                            .buttonStyle(NotchPressStyle())
+                            .help("Open clock")
+                            if !state.clock.hasActiveClockForWings && !state.showsHome {
+                                Text(context.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                                    .foregroundStyle(NotchTheme.subtleText)
                             }
                         }
                     }
-                    .buttonStyle(.plain)
-                    .help(tab.title)
+                }
+                if state.clock.hasActiveClockForWings && !state.showsHome {
+                    Button { state.selectTab(.clock) } label: {
+                        Label(state.clock.compactWingText, systemImage: state.clock.isTimerRunning ? "timer" : "stopwatch")
+                            .foregroundStyle(NotchTheme.accent)
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                    }
+                    .buttonStyle(NotchPressStyle())
                 }
             }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer(minLength: 4)
+            Color.clear.frame(width: state.geometry.physicalNotchWidth + 8)
 
-            // CENTER HARDWARE NOTCH SAFE ZONE
-            Color.clear
-                .frame(width: max(state.geometry.physicalNotchWidth + 4, 178))
-
-            Spacer(minLength: 4)
-
-            // RIGHT WING: Global Dictation Mic + Search + Pin + Settings
-            HStack(spacing: 4) {
-                HoverIconButton(
-                    symbol: state.dictation.isRecording ? "mic.fill" : "mic",
-                    size: 11,
-                    active: state.dictation.isRecording,
-                    activeColor: NotchTheme.coral,
-                    helpText: "Global Dictation (⌃⌥D)"
-                ) {
-                    state.toggleDictation()
+            HStack(spacing: state.usesCompactPrompt || state.showsHome ? 2 : 6) {
+                HoverIconButton(symbol: "mic", helpText: "Dictate (⌃⌥D)") { state.toggleDictation() }
+                HoverIconButton(symbol: "magnifyingglass", active: state.isSearching, helpText: "Search") {
+                    if state.isSearching { state.closeSearch() } else { state.openSearch() }
                 }
-
-                HoverIconButton(
-                    symbol: "magnifyingglass",
-                    active: state.isSearching,
-                    helpText: "Quick Lookup"
-                ) {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        if state.isSearching {
-                            state.closeSearch()
-                        } else {
-                            state.openSearch()
-                        }
-                    }
+                HoverIconButton(symbol: state.isPinned ? "pin.fill" : "pin", active: state.isPinned,
+                                helpText: state.isPinned ? "Unpin" : "Keep open") {
+                    withAnimation(NotchMotion.micro) { state.isPinned.toggle() }
                 }
-
-                HoverIconButton(
-                    symbol: state.isPinned ? "pin.fill" : "pin",
-                    active: state.isPinned,
-                    activeColor: NotchTheme.amber,
-                    helpText: state.isPinned ? "Unpin" : "Pin Open"
-                ) {
-                    state.isPinned.toggle()
-                }
-
-                HoverIconButton(
-                    symbol: "gearshape.fill",
-                    active: state.showSettings,
-                    helpText: "Preferences"
-                ) {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        state.isSearching = false
+                if !state.showsHome {
+                    HoverIconButton(symbol: "gearshape", active: state.showSettings, helpText: "Preferences") {
+                        if state.isSearching { state.closeSearch() }
+                        if state.needsKeyboardFocus { state.releaseKeyboardFocus() }
+                        state.teleprompter.isEditing = false
+                        state.todos.isAddingNew = false
                         state.showSettings.toggle()
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private var navigationBar: some View {
+        HStack(spacing: 2) {
+            ForEach(NotchTab.allCases) { tab in
+                let selected = state.activeTab == tab
+                Button { state.selectTab(tab) } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.symbol)
+                            .font(.system(size: 11, weight: .medium))
+                        Text(tab.title)
+                            .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(selected ? .black : (hoveredTab == tab ? .white : NotchTheme.secondaryText))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(NotchTheme.accent)
+                                .matchedGeometryEffect(id: "selection", in: tabNamespace)
+                        } else if hoveredTab == tab {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(NotchTheme.softSurfaceHover)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if !selected, let color = indicator(for: tab) {
+                            Circle().fill(color).frame(width: 5, height: 5).padding(3)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(NotchPressStyle())
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .onHover { inside in
+                    if inside { hoveredTab = tab } else if hoveredTab == tab { hoveredTab = nil }
+                }
+            }
+        }
+        .padding(3)
+        .background(NotchTheme.graphite, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+    }
+
+    private func indicator(for tab: NotchTab) -> Color? {
+        switch tab {
+        case .agents where state.t3Code.pendingApprovalsCount > 0 || !state.t3Code.lowLimits.isEmpty: NotchTheme.amber
+        case .agents where !state.t3Code.activeRuns.isEmpty: NotchTheme.emerald
+        case .clock where state.clock.hasActiveClockForWings: NotchTheme.amber
+        case .todos where state.todos.dueCount > 0: NotchTheme.coral
+        default: nil
         }
     }
 }

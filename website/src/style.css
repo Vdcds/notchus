@@ -124,7 +124,9 @@ h2, h3 { font-size: clamp(46px,5.7vw,92px); font-weight: 520; letter-spacing: -.
 }
 #install h2 { margin: 26px 0 20px }
 #install h2+p { font-size: 18px; letter-spacing: -.02em; line-height: 1.55; color: #636260; max-width: 420px }
-#install .cta { margin-top: 35px }
+.release-links { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; margin-top: 30px }
+.release-links a + a { display: inline-flex; gap: 4px; align-items: center; font-size: 15px; font-weight: 500 }
+.release-links a + a:hover { text-decoration: underline; text-underline-offset: 3px }
 .terminal {
   min-width: 0;
   border-radius: 22px;

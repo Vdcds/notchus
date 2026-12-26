@@ -1,394 +1,327 @@
 import SwiftUI
 
 struct OverviewView: View {
-    @Bindable var state: NotchState
+    let state: NotchState
+    @State private var showingTools = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            // ZONE 1: Borderless 2-Column Split — Now Playing | T3 Code
+        VStack(spacing: 8) {
+            ZStack {
+                if showingTools {
+                    tools
+                } else {
+                    instruments
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(NotchTheme.graphite)
+            .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .strokeBorder(.white.opacity(0.10), lineWidth: 0.6)
+                    .allowsHitTesting(false)
+            }
+
             HStack(spacing: 16) {
-                mediaSection
-                    .frame(maxWidth: .infinity)
-
-                Rectangle()
-                    .fill(NotchTheme.hairline)
-                    .frame(width: 0.5, height: 76)
-
-                t3CodeSection
-                    .frame(maxWidth: .infinity)
-            }
-            .frame(height: 88)
-
-            Rectangle()
-                .fill(NotchTheme.hairline)
-                .frame(height: 0.5)
-                .padding(.vertical, 7)
-
-            // ZONE 2: Airy Virtual Desktops Ribbon
-            spacesRibbon
-                .frame(height: 26)
-
-            Rectangle()
-                .fill(NotchTheme.hairline)
-                .frame(height: 0.5)
-                .padding(.vertical, 7)
-
-            // ZONE 3: Unified Bottom Dock (Slim Sliders + TUCK & Floating Menu Bar Icons)
-            bottomDock
-                .frame(height: 28)
-        }
-    }
-
-    // MARK: - Now Playing (Left Column)
-
-    private var mediaSection: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 10) {
-                ZStack {
-                    if let art = state.media.track.artwork {
-                        Image(nsImage: art)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(width: 44, height: 44)
-                            .blur(radius: 14)
-                            .opacity(0.45)
-                    }
-                    MediaArtworkThumb(track: state.media.track, size: 42, cornerRadius: 9)
-                }
-                .onTapGesture {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        state.activeTab = .media
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 2.5) {
-                    HStack(spacing: 5) {
-                        Text(mediaTitle)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Spacer(minLength: 2)
-                        if state.media.track.isPlaying || state.media.isAudioActiveOnSystem {
-                            AudioEqualizerBars(isPlaying: true, color: NotchTheme.emerald, height: 9.5)
-                        }
-                    }
-
-                    HStack(spacing: 6) {
-                        Text(mediaSubtitle)
-                            .font(.system(size: 10.5, weight: .regular))
-                            .foregroundStyle(NotchTheme.subtleText)
-                            .lineLimit(1)
-
-                        if !state.media.track.hasContent && state.media.needsMediaAutomationPrompt {
-                            Button("Sync Title") {
-                                state.media.requestRichMediaSync()
-                            }
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(NotchTheme.appleBlue)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(NotchTheme.appleBlue.opacity(0.16)))
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-
-            HStack(spacing: 0) {
-                if state.media.track.duration > 0 {
-                    Text(NotchTheme.formatDuration(state.media.liveElapsedTime))
-                        .font(.system(size: 9.5, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(NotchTheme.subtleText)
-                        .frame(width: 34, alignment: .leading)
-                }
-
-                Spacer()
-
-                HStack(spacing: 18) {
-                    Button { state.media.previousTrack() } label: {
-                        Image(systemName: "backward.fill")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.75))
-                    }
-                    .buttonStyle(.plain)
-
-                    Button { state.media.togglePlayPause() } label: {
-                        Image(systemName: (state.media.track.isPlaying || state.media.isAudioActiveOnSystem) ? "pause.fill" : "play.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 26, height: 26)
-                            .background(Circle().fill(Color.white.opacity(0.14)))
-                    }
-                    .buttonStyle(.plain)
-
-                    Button { state.media.nextTrack() } label: {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.75))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Spacer()
-
-                if state.media.track.duration > 0 {
-                    Text(NotchTheme.formatDuration(state.media.track.duration))
-                        .font(.system(size: 9.5, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(NotchTheme.subtleText)
-                        .frame(width: 34, alignment: .trailing)
-                }
-            }
-        }
-    }
-
-    private var mediaTitle: String {
-        if state.media.track.hasContent { return state.media.track.title }
-        if state.media.isAudioActiveOnSystem { return "Audio Playing" }
-        return "Nothing Playing"
-    }
-
-    private var mediaSubtitle: String {
-        let t = state.media.track
-        if !t.hasContent {
-            return state.media.isAudioActiveOnSystem ? "Browser / App" : "Music & YouTube"
-        }
-        if !t.artist.isEmpty { return t.artist }
-        return t.sourceApp.isEmpty ? "Now Playing" : t.sourceApp
-    }
-
-    // MARK: - T3 Code (Right Column)
-
-    private var t3CodeSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 5) {
-                Text("T3 Code")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.92))
-
-                if !state.t3Code.activeRuns.isEmpty {
-                    HStack(spacing: 4) {
-                        PulsingDot(color: NotchTheme.emerald, size: 4.5)
-                        Text("\(state.t3Code.activeRuns.count)")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(NotchTheme.emerald)
-                    }
-                    .padding(.horizontal, 5.5)
-                    .padding(.vertical, 1.5)
-                    .background(Capsule().fill(NotchTheme.emerald.opacity(0.16)))
-                }
-
-                Spacer()
-
-                Button {
-                    state.t3Code.openT3Code()
-                } label: {
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(NotchTheme.subtleText)
-                        .frame(width: 18, height: 18)
-                }
-                .buttonStyle(.plain)
-                .help("Open T3 Code")
-            }
-
-            if state.t3Code.providerLimits.isEmpty {
-                Text("No cached limits")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(NotchTheme.subtleText)
-            } else {
-                VStack(spacing: 5.5) {
-                    ForEach(state.t3Code.providerLimits.prefix(2)) { provider in
-                        if let win = displayWindow(for: provider) {
-                            HStack(spacing: 8) {
-                                Text(provider.displayName)
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(NotchTheme.secondaryText)
-                                    .frame(width: 66, alignment: .leading)
-                                    .lineLimit(1)
-
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.white.opacity(0.10))
-                                        Capsule()
-                                            .fill(NotchTheme.usageColor(for: win.usedPercent))
-                                            .frame(width: max(3.5, geo.size.width * (win.usedPercent / 100.0)))
-                                    }
-                                }
-                                .frame(height: 3.5)
-
-                                Text("\(Int(win.usedPercent.rounded()))%")
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(Color.white.opacity(0.86))
-                                    .frame(width: 28, alignment: .trailing)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
-
-            if let run = state.t3Code.activeRuns.first ?? state.t3Code.recentRuns.first {
                 HStack(spacing: 5) {
-                    Circle()
-                        .fill(run.isRunning ? NotchTheme.emerald : Color.white.opacity(0.28))
-                        .frame(width: 4.5, height: 4.5)
-                    Text(run.threadTitle)
-                        .font(.system(size: 10, weight: .regular))
-                        .foregroundStyle(NotchTheme.subtleText)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(run.isRunning ? run.elapsedText : run.status.capitalized)
-                        .font(.system(size: 9.5, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(run.isRunning ? NotchTheme.emerald : Color.white.opacity(0.38))
+                    playPause
+                    mediaLink
                 }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        state.activeTab = .agents
-                    }
-                }
-            }
-        }
-    }
-
-    private func displayWindow(for provider: T3ProviderLimit) -> T3UsageWindow? {
-        if let session = provider.primaryWindow, session.usedPercent > 0 {
-            return session
-        }
-        return provider.weeklyWindow ?? provider.primaryWindow
-    }
-
-    // MARK: - Airy Spaces Ribbon
-
-    private var spacesRibbon: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "macwindow.on.rectangle")
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(NotchTheme.subtleText)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(state.spaces.spaces) { space in
-                        SpaceRibbonChip(space: space) {
-                            state.spaces.switchTo(space: space)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Unified Bottom Dock
-
-    private var bottomDock: some View {
-        HStack(spacing: 12) {
-            // Slim inline Brightness & Volume sliders
-            HStack(spacing: 12) {
-                if let primary = state.displays.primaryDisplay, primary.supportsHardwareBrightness {
-                    NotchSlimSlider(
-                        value: Binding(
-                            get: { Double(state.displays.primaryDisplay?.brightness ?? 0.5) },
-                            set: { state.displays.setPrimaryBrightness(Float($0)) }
-                        ),
-                        icon: "sun.max.fill",
-                        onEditingChanged: { state.isInteractingWithControl = $0 },
-                        onChange: { state.displays.setPrimaryBrightness(Float($0)) }
-                    )
-                }
-
-                NotchSlimSlider(
-                    value: Binding(
-                        get: { Double(state.media.isMuted ? 0 : state.media.volume) },
-                        set: { state.media.setVolume(Float($0)) }
-                    ),
-                    icon: state.media.isMuted || state.media.volume < 0.02 ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                    onIconTap: { state.media.setMuted(!state.media.isMuted) },
-                    onEditingChanged: { state.isInteractingWithControl = $0 },
-                    onChange: { state.media.setVolume(Float($0)) }
-                )
-            }
-            .frame(width: 210)
-
-            Rectangle()
-                .fill(NotchTheme.hairline)
-                .frame(width: 0.5, height: 16)
-
-            // TUCK + Clean Floating Menu Bar Apps
-            HStack(spacing: 5) {
-                if let tuck = state.menuBarApps.tuckApp {
-                    Button {
-                        state.menuBarApps.trigger(tuck)
-                    } label: {
-                        HStack(spacing: 5) {
-                            AppIconView(image: tuck.icon, size: 15, cornerRadius: 3.5)
-                            Text("TUCK")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(
-                            Capsule()
-                                .fill(Color.white.opacity(0.11))
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .help("Open TUCK")
-                }
-
-                ForEach(Array(state.menuBarApps.runningApps.filter { !$0.isTuck }.prefix(5))) { item in
-                    FloatingAppDockButton(item: item) {
-                        state.menuBarApps.trigger(item)
-                    }
-                }
-
                 Spacer(minLength: 0)
-
-                HoverIconButton(symbol: "ellipsis", size: 11, helpText: "All Menu Bar Apps & Monitors") {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        state.activeTab = .tray
+                Button {
+                    withAnimation(NotchMotion.tabSwitch) { showingTools.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: showingTools ? "chevron.left" : "square.grid.2x2")
+                        Text(showingTools ? "Back" : "All tools")
                     }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(showingTools ? NotchTheme.accent : .white)
+                    .frame(width: 92, height: 30)
+                    .background(NotchTheme.softSurfaceHover, in: Capsule())
+                }
+                .buttonStyle(NotchPressStyle())
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private var instruments: some View {
+        HStack(spacing: 0) {
+            HomeInstrument(state: state)
+
+            Rectangle().fill(.white.opacity(0.1)).frame(width: 1).padding(.vertical, 17)
+            VStack(spacing: 0) {
+                let approvals = state.t3Code.pendingApprovalsCount
+                let threads = state.t3Code.activeThreads
+                let current = threads.first(where: \.hasPendingApproval) ?? threads.first
+                let warning = state.limitNotices.isEmpty ? state.t3Code.lowLimits.first : nil
+                let due = state.todos.dueCount
+                let remaining = state.todos.remainingCount
+                status(.agents,
+                       value: approvals > 0 ? "\(approvals) waiting" : (threads.isEmpty ? "Idle" : "\(threads.count) active"),
+                       color: approvals > 0 ? NotchTheme.amber : (threads.isEmpty ? NotchTheme.subtleText : NotchTheme.accent),
+                       detail: current?.threadTitle, warning: warning)
+                    .help((state.t3Code.lowLimits.map(\.summary) + threads.map(\.threadTitle)).joined(separator: "\n"))
+                Rectangle().fill(NotchTheme.hairline).frame(height: 1).padding(.horizontal, 10)
+                status(.todos,
+                       value: due > 0 ? "\(due) due" : (remaining > 0 ? "\(remaining) open" : "Clear"),
+                       color: due > 0 ? NotchTheme.amber : NotchTheme.secondaryText)
+            }
+            .frame(width: 193)
+            .padding(10)
+        }
+        .background {
+            ContourField()
+                .mask(LinearGradient(colors: [.white, .white, .clear, .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+        }
+    }
+
+    private func status(_ tab: NotchTab, value: String, color: Color,
+                        detail: String? = nil, warning: T3LowLimit? = nil) -> some View {
+        Button { state.selectTab(tab) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Image(systemName: warning == nil ? tab.symbol : "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(warning == nil ? NotchTheme.secondaryText : NotchTheme.amber)
+                        .frame(width: 17)
+                    Text(tab == .agents ? "Threads" : tab.title)
+                        .font(.system(size: 13, weight: .medium))
+                    Spacer(minLength: 3)
+                    Text(value)
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
+                        .foregroundStyle(color)
+                        .minimumScaleFactor(0.83)
+                        .contentTransition(.numericText())
+                }
+                if let detail {
+                    Text(detail)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(NotchTheme.secondaryText)
+                }
+                if let warning {
+                    Text("\(warning.provider) · \(warning.remainingText) left")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(NotchTheme.amber)
                 }
             }
+            .lineLimit(1)
+            .padding(.horizontal, 9)
+            .frame(maxHeight: .infinity)
         }
+        .buttonStyle(InstrumentButtonStyle())
+    }
+
+    private var playPause: some View {
+        let playing = state.media.track.isPlaying || state.media.isAudioActiveOnSystem
+        let label = playing ? "Pause" : "Play"
+        return Button { state.media.togglePlayPause() } label: {
+            Image(systemName: playing ? "pause.fill" : "play.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .offset(x: playing ? 0 : 1)
+                .foregroundStyle(.black)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 30, height: 30)
+                .background(.white, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(NotchPressStyle(scale: 0.9))
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    private var mediaLink: some View {
+        let track = state.media.track
+        let playing = track.isPlaying || state.media.isAudioActiveOnSystem
+        return Button { state.selectTab(.media) } label: {
+            HStack(spacing: 9) {
+                if playing {
+                    AudioEqualizerBars(isPlaying: true, color: NotchTheme.accent, height: 13)
+                } else {
+                    Image(systemName: "music.note")
+                }
+                Text(track.hasContent ? track.title : (playing ? "Audio playing" : "Media"))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(NotchTheme.secondaryText)
+            .padding(.horizontal, 6)
+            .frame(height: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NotchPressStyle(scale: 0.98))
+        .help("Open media player")
+        .accessibilityHint("Opens the media player")
+    }
+
+    private var tools: some View {
+        Grid(horizontalSpacing: 4, verticalSpacing: 2) {
+            GridRow {
+                ForEach([NotchTab.media, .agents, .clock, .todos]) { tab in
+                    tool(tab.symbol, tab.title) { state.selectTab(tab) }
+                }
+            }
+            GridRow {
+                ForEach([NotchTab.spaces, .teleprompter, .tray]) { tab in
+                    tool(tab.symbol, tab.title) { state.selectTab(tab) }
+                }
+                tool("gearshape", "Settings") { state.showSettings = true }
+            }
+        }
+        .padding(6)
+    }
+
+    private func tool(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(height: 17)
+                Text(name).font(.system(size: 11, weight: .medium))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityLabel(name)
+        .buttonStyle(InstrumentButtonStyle())
     }
 }
 
-private struct SpaceRibbonChip: View {
-    let space: DesktopSpace
-    let action: () -> Void
+private struct InstrumentButtonStyle: ButtonStyle {
+    @State private var hovered = false
 
-    @State private var isHovering = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(hovered ? NotchTheme.accent : .white)
+            .background(hovered ? NotchTheme.softSurface : .clear, in: RoundedRectangle(cornerRadius: 11))
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .onHover { hovered = $0 }
+            .animation(NotchMotion.micro, value: hovered)
+            .animation(NotchMotion.micro, value: configuration.isPressed)
+    }
+}
+
+private struct HomeInstrument: View {
+    let state: NotchState
+    private var clock: TimerStopwatchService { state.clock }
+    private var space: DesktopSpace? { state.spaces.currentSpace }
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Text("\(space.index)")
-                    .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(space.isCurrent ? NotchTheme.appleBlue : NotchTheme.subtleText)
-
-                if let app = space.primaryApp {
-                    AppIconView(image: app.icon, size: 13.5, cornerRadius: 3)
-                }
-
-                Text(space.shortLabel)
-                    .font(.system(size: 11, weight: space.isCurrent ? .semibold : .regular))
-                    .foregroundStyle(space.isCurrent ? .white : Color.white.opacity(isHovering ? 0.92 : 0.68))
-                    .lineLimit(1)
+        Button {
+            if clock.hasActiveClockForWings {
+                clock.subMode = clock.isTimerRunning ? .timer : .stopwatch
+                state.selectTab(.clock)
+            } else {
+                state.selectTab(.spaces)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                Capsule()
-                    .fill(
-                        space.isCurrent
-                            ? Color.white.opacity(0.14)
-                            : (isHovering ? Color.white.opacity(0.08) : Color.clear)
-                    )
-            )
+        } label: {
+            HStack(spacing: 13) {
+                if clock.hasActiveClockForWings {
+                    let timer = clock.isTimerRunning
+                    let progress = timer ? clock.timerProgress : clock.stopwatchElapsed.truncatingRemainder(dividingBy: 60) / 60
+                    InstrumentDial(progress: progress, accent: timer ? NotchTheme.amber : NotchTheme.accent) {
+                        Image(systemName: timer ? "timer" : "stopwatch")
+                            .font(.system(size: 25, weight: .medium))
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(timer ? clock.timerLabel : "Stopwatch")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(NotchTheme.secondaryText)
+                        Text(clock.compactWingText)
+                            .font(.system(size: 28, weight: .medium, design: .rounded).monospacedDigit())
+                            .minimumScaleFactor(0.68)
+                            .contentTransition(.numericText(countsDown: timer))
+                    }
+                } else {
+                    let index = space?.index ?? 0
+                    let total = state.spaces.spaces.filter { $0.displayIndex == space?.displayIndex }.count
+                    InstrumentDial(progress: Double(index) / Double(max(total, 1)), accent: NotchTheme.accent) {
+                        VStack(spacing: 0) {
+                            Text(index == 0 ? "–" : String(format: "%02d", index))
+                                .font(.system(size: 29, weight: .medium, design: .rounded).monospacedDigit())
+                                .contentTransition(.numericText())
+                            Text("SPACE").font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .tracking(1.2).foregroundStyle(NotchTheme.accent)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(space == nil ? "Mission Control" : (space?.isFullScreen == true ? "Full screen" : "Desktop"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(NotchTheme.secondaryText)
+                        Text(space?.shortLabel ?? "Spaces")
+                            .font(.system(size: 19, weight: .semibold))
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
+        .buttonStyle(InstrumentButtonStyle())
+        .padding(5)
+        .help(clock.hasActiveClockForWings ? "Open clock" : "Show all spaces")
+    }
+}
+
+/// The illuminated portion indicates the current desktop index or clock progress.
+private struct InstrumentDial<Content: View>: View {
+    let progress: Double
+    let accent: Color
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ZStack {
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let radius = size.width / 2 - 2
+                let fraction = min(1, max(0, progress))
+                for i in 0...48 {
+                    let position = CGFloat(i) / 48
+                    let angle = (135 + position * 270) * .pi / 180
+                    let major = i.isMultiple(of: 6)
+                    let lit = position <= fraction && fraction > 0
+                    let inner = radius - (major ? 9 : 5)
+                    var tick = Path()
+                    tick.move(to: CGPoint(x: center.x + inner * cos(angle), y: center.y + inner * sin(angle)))
+                    tick.addLine(to: CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle)))
+                    context.stroke(tick, with: .color(lit ? accent : .white.opacity(0.22)),
+                                   style: StrokeStyle(lineWidth: major ? 2 : 1.25, lineCap: .round))
+                }
+                let angle = (135 + fraction * 270) * Double.pi / 180
+                let position = CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+                context.fill(Path(ellipseIn: CGRect(x: position.x - 3, y: position.y - 3, width: 6, height: 6)),
+                             with: .color(accent))
+            }
+            .accessibilityHidden(true)
+            content()
+        }
+        .frame(width: 86, height: 86)
+        .offset(y: 4)
+    }
+}
+
+private struct ContourField: View {
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: 54, y: size.height / 2)
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(
+                Gradient(colors: [NotchTheme.accent.opacity(0.18), .clear]),
+                center: center, startRadius: 0, endRadius: 210))
+            for i in 0..<26 {
+                var contour = Path()
+                let layer = CGFloat(i)
+                for x in stride(from: 0.0, through: size.width * 0.7, by: 3) {
+                    let rise: CGFloat = sin(x / 48 + layer / 9) * 14
+                    let wave: CGFloat = rise + cos(x / 29 - layer / 6) * 8
+                    let point = CGPoint(x: x, y: size.height - 45 + layer * 3.6 + wave)
+                    if x == 0 { contour.move(to: point) } else { contour.addLine(to: point) }
+                }
+                context.stroke(contour, with: .color(NotchTheme.accent.opacity(0.14)), lineWidth: 0.6)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

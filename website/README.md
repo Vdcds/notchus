@@ -1,4 +1,4 @@
-# Notchus v1.0 website
+# Notchus v1.10 website
 
 A static React and TypeScript site built with Vite. Run these commands in `website/` with Node.js 26 and npm.
 
@@ -11,7 +11,7 @@ Run `npm run build` to type-check the site and produce `dist/`. Run `npm run pre
 
 ## Playground
 
-Select a mode in the wallpaper dock or use the notch toolbar. Select Idle and hover over the wings to preview Home. Clicking inside keeps it open. On a touch screen, tap the wings to open Home.
+Home opens with playback, active threads and tasks. Open All tools to try the focus timer or mark a task complete. Select a mode in the wallpaper dock or use the notch toolbar. Select Idle and hover over the wings to preview Home. Clicking inside keeps it open. On a touch screen, tap the wings to open Home.
 
 While the simulator is in view, Control–Option–N toggles Home and Control–Option–D toggles dictation. Escape collapses the notch when it has keyboard focus. The demo uses sample media, transcripts, desktops, and T3 activity. It does not play audio, access a microphone, launch apps, or change system settings.
 

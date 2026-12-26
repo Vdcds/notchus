@@ -14,7 +14,10 @@ import { Features } from './Features'
 import './style.css'
 
 const repository = 'https://github.com/Vdcds/notchus'
-const commands = `git clone --branch v1.0.0 ${repository}.git
+const version = '1.10'
+const tag = 'v' + version + '.0'
+const download = `${repository}/releases/download/${tag}/Notchus-${version}-macOS-arm64.zip`
+const commands = `git clone --branch ${tag} ${repository}.git
 cd notchus
 chmod +x scripts/build-app.sh
 ./scripts/build-app.sh
@@ -64,13 +67,15 @@ function Install() {
           </p>
           <h2>Get Notchus.</h2>
           <p>
-            Build the native Swift and SwiftUI app from source with Swift 6. Install Xcode or its Command
-            Line Tools, then run these commands in Terminal.
+            Unzip the download and move Notchus to Applications. This build is ad-hoc signed and
+            hasn’t been notarized by Apple. macOS may block it.
           </p>
-          <a className="cta" href={repository + '/tree/v1.0.0'} target="_blank" rel="noopener noreferrer">
-            <GithubLogoIcon weight="fill" size={21} /> View v1.0.0 source{' '}
-            <ArrowUpRightIcon size={15} weight="bold" />
-          </a>
+          <div className="release-links">
+            <a className="cta" href={download}>
+              <AppleLogoIcon weight="fill" size={21} /> Download v{version}
+            </a>
+            <a href={repository + '/releases/tag/' + tag}>Release notes <ArrowUpRightIcon size={15} /></a>
+          </div>
         </div>
         <div className="terminal">
           <div>
@@ -79,7 +84,7 @@ function Install() {
               <i />
               <i />
             </span>
-            Terminal
+            Build with Swift 6
             <button onClick={copyCommands} aria-live="polite">
               {copy === 'Copied' ? <CheckIcon /> : <CopyIcon />}
               {copy}
@@ -95,7 +100,7 @@ function Install() {
 }
 
 function App() {
-  const [mode, setMode] = useState<Mode>('media')
+  const [mode, setMode] = useState<Mode>('home')
   return (
     <>
       <header id="overview">
@@ -110,7 +115,7 @@ function App() {
       <main>
         <div className="hero">
           <h1>
-            Notchus<span>v1.0</span>
+            Notchus<span>v{version}</span>
           </h1>
           <p>A native command center for your MacBook notch.</p>
           <a className="cta" href="#install">

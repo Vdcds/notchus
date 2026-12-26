@@ -10,7 +10,8 @@ import {
 } from '@phosphor-icons/react'
 import { modes, type Mode } from './modes'
 import { Bars, Deck, useMedia, Cover } from './Media'
-import { Agents, Dictation, Home, Prompter, Search, Spaces, spaces, Tray } from './Panels'
+import { Agents, Dictation, Prompter, Search, Spaces, spaces, Tray } from './Panels'
+import { Cockpit, FocusClock, Tasks, useFocus } from './Cockpit'
 import './simulator.css'
 
 function MenuBar({ space }: { space: number }) {
@@ -59,6 +60,7 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
   const notch = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
   const media = useMedia(visible)
+  const focus = useFocus()
   const active = peek && mode === 'idle' ? 'home' : mode
 
   function go(id: Mode) {
@@ -102,7 +104,11 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
   const panel = () => {
     switch (active) {
       case 'home':
-        return <Home {...{ media, go, light, setLight, space }} />
+        return <Cockpit {...{ media, go, space, focus }} />
+      case 'clock':
+        return <FocusClock focus={focus} />
+      case 'tasks':
+        return <Tasks focus={focus} go={go} />
       case 'media':
         return <Deck media={media} />
       case 'agents':
@@ -170,7 +176,7 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
                   <>
                     <div className="controls between" role="group" aria-label="Notch controls">
                       <div>
-                        {modes
+                        {active === 'home' ? <button className="clock-link" onClick={() => go('clock')} title="Clock">9:41 AM</button> : modes
                           .filter((m) =>
                             ['home', 'media', 'agents', 'prompter', 'spaces', 'tray'].includes(m.id),
                           )
@@ -229,7 +235,7 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
               {active === 'idle' ? 'Hover here' : 'Try it out'}
             </div>
             <div className="modes" role="group" aria-label="Demo views">
-              {modes.map(({ id, name, icon: Icon }) => (
+              {modes.filter(({ id }) => id !== 'tasks' && id !== 'clock').map(({ id, name, icon: Icon }) => (
                 <button key={id} onClick={() => go(id)} aria-pressed={active === id}>
                   <Icon weight={active === id ? 'fill' : 'regular'} />
                   {name}

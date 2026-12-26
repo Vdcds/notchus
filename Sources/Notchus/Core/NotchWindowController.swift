@@ -73,6 +73,12 @@ final class NotchWindowController {
         setupMonitors()
         registerGlobalHotKeys()
         observeScreenChanges()
+
+        state.onNeedsKeyFocusChanged = { [weak self] wantsFocus in
+            Task { @MainActor [weak self] in
+                self?.setKeyFocus(wantsFocus)
+            }
+        }
     }
 
     deinit {
@@ -138,12 +144,19 @@ final class NotchWindowController {
                 if self.state.mode == .dictating {
                     self.state.cancelDictation()
                     return nil
+                } else if self.state.mode == .notifyingAlert {
+                    self.state.dismissAlert()
+                    return nil
                 } else if self.state.isSearching {
                     self.state.closeSearch()
                     self.syncKeyFocus()
                     return nil
                 } else if self.state.teleprompter.isEditing {
                     self.state.teleprompter.isEditing = false
+                    self.syncKeyFocus()
+                    return nil
+                } else if self.state.todos.isAddingNew {
+                    self.state.todos.isAddingNew = false
                     self.syncKeyFocus()
                     return nil
                 } else if self.state.mode == .expanded {
@@ -168,6 +181,7 @@ final class NotchWindowController {
         // Capture pointer events ONLY when hovering over the visible notch surface
         let shouldAcceptMouse = (state.mode == .expanded && insideSurface)
             || (state.mode == .dictating && insideSurface)
+            || (state.mode == .notifyingAlert && insideSurface)
             || (state.mode == .peekingSpaces && insideSurface)
             || (state.mode == .collapsed && state.hasLiveAmbientActivity && insideSurface)
 
@@ -175,11 +189,22 @@ final class NotchWindowController {
             panel.ignoresMouseEvents = !shouldAcceptMouse
         }
 
+        if state.mode == .notifyingAlert {
+            state.isHoveringNotification = insideSurface
+        } else if state.isHoveringNotification {
+            state.isHoveringNotification = false
+        }
+
         syncKeyFocus()
 
         switch state.mode {
         case .dictating:
-            // Stay in sleek dictation pill until user stops/cancels — never accidentally steal focus or expand over it
+            hoverOpenTask?.cancel()
+            hoverOpenTask = nil
+            hoverCloseTask?.cancel()
+            hoverCloseTask = nil
+
+        case .notifyingAlert:
             hoverOpenTask?.cancel()
             hoverOpenTask = nil
             hoverCloseTask?.cancel()
@@ -220,12 +245,13 @@ final class NotchWindowController {
                 hoverCloseTask?.cancel()
                 hoverCloseTask = nil
             } else {
-                if !state.isPinned
-                    && !state.isInteractingWithControl
-                    && !state.isSearching
-                    && !state.teleprompter.isPlaying
-                    && !state.teleprompter.isEditing
-                    && hoverCloseTask == nil {
+            if !state.isPinned
+                && !state.isInteractingWithControl
+                && !state.isSearching
+                && !state.teleprompter.isPlaying
+                && !state.teleprompter.isEditing
+                && !state.todos.isAddingNew
+                && hoverCloseTask == nil {
                     hoverCloseTask = Task { [weak self] in
                         try? await Task.sleep(nanoseconds: 300_000_000)
                         guard !Task.isCancelled else { return }
@@ -243,7 +269,8 @@ final class NotchWindowController {
                                 && !self.state.isInteractingWithControl
                                 && !self.state.isSearching
                                 && !self.state.teleprompter.isPlaying
-                                && !self.state.teleprompter.isEditing {
+                                && !self.state.teleprompter.isEditing
+                                && !self.state.todos.isAddingNew {
                                 self.state.collapse()
                                 self.panel.ignoresMouseEvents = true
                                 self.syncKeyFocus()
@@ -271,6 +298,10 @@ final class NotchWindowController {
                 state.teleprompter.isEditing = false
                 syncKeyFocus()
             }
+            if state.todos.isAddingNew {
+                state.todos.isAddingNew = false
+                syncKeyFocus()
+            }
             if !state.isPinned && !state.teleprompter.isPlaying {
                 state.collapse(force: true)
                 panel.ignoresMouseEvents = true
@@ -278,16 +309,23 @@ final class NotchWindowController {
         }
     }
 
+    private func setKeyFocus(_ needsKey: Bool) {
+        if panel.allowsKeyFocus != needsKey {
+            panel.allowsKeyFocus = needsKey
+        }
+        if needsKey {
+            panel.ignoresMouseEvents = false
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
+        } else {
+            panel.resignKey()
+        }
+    }
+
     private func syncKeyFocus() {
         let needsKey = state.needsKeyboardFocus
         if panel.allowsKeyFocus != needsKey {
-            panel.allowsKeyFocus = needsKey
-            if needsKey {
-                NSApp.activate(ignoringOtherApps: true)
-                panel.makeKeyAndOrderFront(nil)
-            } else {
-                panel.resignKey()
-            }
+            setKeyFocus(needsKey)
         }
     }
 

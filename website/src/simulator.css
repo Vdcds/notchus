@@ -193,17 +193,6 @@ input[type=range]:hover::-webkit-slider-thumb { scale: 1.45 }
 .split { display: grid; grid-template-columns: 1fr 1fr }
 .split > :last-child { border-left: 1px solid #ffffff25; padding-left: 4cqw }
 .home, .tray { display: flex; flex-direction: column; justify-content: space-between; font-size: 2.7cqw }
-.home .split { height: 14cqw }
-.home .cover { width: 8cqw; height: 8cqw; border-radius: 1.6cqw }
-.home .now, .home .summary { text-align: left; gap: 2.6cqw; border-radius: 0; justify-content: start; width: 100% }
-.home .transport { margin-left: 8cqw; gap: 1cqw }
-.home .transport button { font-size: 3.5cqw; height: 5cqw }
-.home .volume, .home .brightness { width: 30cqw }
-.home .now small, .summary small { margin-top: .6cqw }
-.summary small:last-child { color: #ffb24e }
-.panel button.home-spaces { border-block: 1px solid #ffffff24; border-radius: 0; justify-content: space-between; padding: .8cqw 0; font-size: 2.4cqw }
-.home-spaces span { display: flex; align-items: center; gap: 1.4cqw; border-radius: 1cqw; padding: .6cqw 1.6cqw }
-.home-spaces .current { color: #9ecfff; background: #3893ff38 }
 .ring { display: inline-grid; place-items: center; width: 10cqw; aspect-ratio: 1; position: relative; font-size: 2.2cqw; font-variant-numeric: tabular-nums; font-weight: 620 }
 .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 4; stroke-linecap: round; stroke: #ffffff23 }
 .ring circle+circle { stroke: var(--tint); animation: trace .96s var(--sweep) both }
@@ -308,9 +297,7 @@ button[aria-pressed=true] .mini { outline: 2px solid white; outline-offset: 2px 
   .record > div:first-child > div > span { font-size: 3.5cqw }
   .progress, .panel small { font-size: 2.8cqw }
   .panel .transport button { height: 7cqw; width: 7cqw; font-size: 5.4cqw }
-  .panel .home .transport button { font-size: 4cqw }
   .notch input[type=range] { height: 4cqw }
-  .home .split { height: 16cqw }
   .prompter:has(.script)::before { top: 10cqw }
   .script { padding-top: 9cqw }
   .prompter.slim::before { top: 2.6cqw }
@@ -346,4 +333,60 @@ button[aria-pressed=true] .mini { outline: 2px solid white; outline-offset: 2px 
   .panel .prompter button { height: 7.4cqw; font-size: 3.5cqw }
   .panel .runs button, .panel .tray button, .dictation button { min-height: 7cqw; font-size: 3cqw }
   .panel .runs small { font-size: 2.78cqw }
+}
+
+/* v1.10 cockpit */
+.controls .clock-link { width: auto; padding: 0 1.6cqw; color: white; font-weight: 600; font-size: 2.55cqw }
+.home, .focus-demo, .task-demo { --mint: #9ce9cc; --accent: var(--mint) }
+.cluster, .tool-grid, .focus-demo {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: 54% 46%;
+  height: 75%;
+  background: radial-gradient(circle at 13% 45%,#2f4842,transparent 50%), #16181a;
+  border: 1px solid #ffffff18;
+  border-radius: 3.3cqw;
+  overflow: hidden;
+}
+.contours { position: absolute; width: 60%; height: 100%; stroke: #9ce9cc33; stroke-width: .65; fill: none; mask-image: linear-gradient(to right,black,black 40%,transparent); z-index: -1 }
+.home .readout-main { gap: 3cqw; padding: 0 2.4cqw; text-align: left; justify-content: flex-start; font-size: 3.85cqw; font-weight: 610 }
+.readout-main small { margin-bottom: .6cqw; color: #d2dbd8; font-weight: 500 }
+.dial { width: 16cqw; position: relative; display: grid; place-items: center; aspect-ratio: 1; color: var(--mint); font-variant-numeric: tabular-nums }
+.dial svg:first-child { position: absolute; width: 100%; top: 5%; left: 0 }
+.dial span { font-size: 5.4cqw; text-align: center; color: white; font-weight: 500 }
+.dial b { display: block; font: 600 1.8cqw/1.25 var(--mono); color: var(--mint); letter-spacing: .1em }
+.timed .dial, .focus-demo .dial { color: #ffc679 }
+.status { border-left: 1px solid #ffffff20; margin-block: 2cqw; padding: 0 2.5cqw; display: grid; grid-template-rows: 56% 44% }
+.status button { flex-direction: column; align-items: stretch; padding-inline: 1cqw }
+.status button span { display: flex; align-items: center; gap: 1.4cqw; font-weight: 590 }
+.status button svg { font-size: 3.4cqw; color: #ddd }
+.status button em { margin-left: auto; font-style: normal; font-weight: 450; color: #ddd; font-size: 2.35cqw }
+.status button:first-child em { color: var(--mint) }
+.status button small { text-align: left; color: #cbcbca }
+.status button+button { border-radius: 0; border-top: 1px solid #ffffff19 }
+.home-strip { display: flex; align-items: center; gap: 2cqw; font-size: 2.5cqw }
+.home-strip button { height: 5.9cqw; color: #ccc }
+.home-strip .quick-play { border-radius: 100%; width: 5.9cqw; color: #101010; background: white; font-size: 2.65cqw }
+.home-strip .quick-play:not(:disabled):hover { color: #101010; background: var(--mint) }
+.home-strip button:last-child { margin-left: auto; border-radius: 99px; padding: 0 2.25cqw; color: white; background: #ffffff20 }
+.home-strip .bars { height: 2.8cqw; margin-right: .6cqw }
+.tool-grid { grid-template-columns: repeat(4,1fr); padding: 1cqw }
+.tool-grid button { flex-direction: column; font-size: 2.3cqw }
+.tool-grid button svg { font-size: 3.5cqw }
+.focus-demo { place-items: center }
+.focus-demo .dial { width: 22cqw; font-size: 7cqw }
+.focus-demo>div { width: 100%; font-variant-numeric: tabular-nums }
+.focus-demo strong { font-size: 6cqw; display: block; margin: .4cqw 0 1.5cqw }
+.focus-demo button, .task-demo .between button { color: var(--mint); background: #9ce9cc1f; padding: 1.1cqw 2.2cqw; margin-right: 1cqw }
+.task-demo { display: grid; align-items: stretch; font-size: 2.75cqw }
+.task-demo>button { justify-content: start; gap: 2cqw }
+.task-demo>button span { display: grid; place-items: center; width: 3.4cqw; height: 3.4cqw; border-radius: 50%; border: 1px solid var(--mint); color: var(--mint) }
+.task-demo>button[aria-pressed=true] { text-decoration: line-through; color: #aaa }
+.agents .low { display: inline; color: #ffc679; margin-left: 1cqw }
+@media (max-width:630px) {
+  .status button em, .tool-grid button, .home-strip { font-size: 2.8cqw }
+  .status button span { font-size: 3cqw }
+  .home-strip button { height: 7cqw }
+  .home-strip .quick-play { width: 7cqw }
 }

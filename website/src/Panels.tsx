@@ -21,7 +21,7 @@ import {
   TerminalIcon,
   VideoCameraIcon,
 } from '@phosphor-icons/react'
-import { Bars, clock, Cover, Slider, Transport, Volume, type Media } from './Media'
+import { Bars, clock, Slider } from './Media'
 import { modes, type Navigate } from './modes'
 
 export const spaces = [
@@ -51,53 +51,6 @@ function Brightness({ light, setLight }: Light) {
   )
 }
 
-export function Home({
-  media,
-  go,
-  space,
-  ...light
-}: Light & { media: Media; go: Navigate; space: number }) {
-  return (
-    <div className="home">
-      <div className="split">
-        <div>
-          <button className="now" onClick={() => go('media')}>
-            <Cover media={media} />
-            <span>
-              {media.track.name}
-              <small>{media.track.artist}</small>
-            </span>
-          </button>
-          <Transport media={media} />
-        </div>
-        <button className="summary" onClick={() => go('agents')}>
-          <Ring value={64} color="#ffab38" />
-          <span>
-            T3 Code <small>2 active</small>
-            <small>1 approval</small>
-          </span>
-        </button>
-      </div>
-      <button className="home-spaces between" onClick={() => go('spaces')}>
-        {spaces.map(({ icon: Icon }, i) => (
-          <span key={i} className={space === i ? 'current' : ''}>
-            <Icon />
-            Space {i + 1}
-          </span>
-        ))}
-        <CaretRightIcon />
-      </button>
-      <div className="between">
-        <Volume media={media} />
-        <Brightness {...light} />
-        <button onClick={() => go('tray')}>
-          TUCK <CaretRightIcon />
-        </button>
-      </div>
-    </div>
-  )
-}
-
 export function Agents() {
   const [selected, select] = useState(false)
   const [reset, setReset] = useState(2354)
@@ -108,9 +61,9 @@ export function Agents() {
   return (
     <div className="agents split">
       <div>
-        <strong>T3 Code usage</strong>
+        <strong>T3 Code usage <small className="low">16% left</small></strong>
         {[
-          [64, '5h', '#ffb638', clock(reset)],
+          [84, '5h', '#ffb638', clock(reset)],
           [38, 'Week', '#4cda8a', '3d 4h'],
         ].map(([value, span, color, until]) => (
           <div key={span} className="quota">

@@ -4,66 +4,65 @@ struct AgentsTabView: View {
     @Bindable var state: NotchState
 
     var body: some View {
-        HStack(spacing: 14) {
-            // LEFT: Apple-Watch Ring Style Provider Usage Limits
-            VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
-                    Text("Usage Limits")
-                        .font(.system(size: 11.5, weight: .semibold))
+                    Text("Usage limits")
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.92))
                     Spacer()
                     Button {
                         state.t3Code.refresh()
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(NotchTheme.subtleText)
-                            .frame(width: 20, height: 18)
+                            .frame(width: 22, height: 20)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NotchPressStyle())
                     .help("Refresh T3 Code cache")
                 }
 
                 if state.t3Code.providerLimits.isEmpty {
                     Spacer()
-                    VStack(spacing: 4) {
+                    VStack(spacing: 5) {
                         Image(systemName: "gauge.with.dots.needle.33percent")
-                            .font(.system(size: 18))
+                            .font(.system(size: 20))
                             .foregroundStyle(NotchTheme.subtleText)
                         Text("No cached T3 limits")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: 11))
                             .foregroundStyle(NotchTheme.subtleText)
                     }
                     .frame(maxWidth: .infinity)
                     Spacer()
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 8) {
+                        VStack(spacing: 10) {
                             ForEach(state.t3Code.providerLimits) { provider in
-                                ProviderQuotaGaugeCard(provider: provider)
+                                ProviderUsage(provider: provider, lowLimits: state.t3Code.lowLimits)
                             }
                         }
                     }
                 }
             }
-            .frame(width: 242)
+            .frame(width: 266)
 
             Rectangle()
                 .fill(NotchTheme.hairline)
                 .frame(width: 0.5)
-                .padding(.vertical, 2)
+                .padding(.vertical, 4)
 
             // RIGHT: Live Agent Activity & Recent Progress
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     if !state.t3Code.activeRuns.isEmpty {
                         PulsingDot(color: NotchTheme.emerald, size: 5.5)
-                        Text("\(state.t3Code.activeRuns.count) Active")
-                            .font(.system(size: 11.5, weight: .semibold))
+                        Text("\(state.t3Code.activeThreads.count) active")
+                            .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(.white)
                     } else {
-                        Text("Agent Activity")
-                            .font(.system(size: 11.5, weight: .semibold))
+                        Text("Agent activity")
+                            .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.92))
                     }
 
@@ -72,18 +71,18 @@ struct AgentsTabView: View {
                     Button {
                         state.t3Code.openT3Code()
                     } label: {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 3.5) {
                             Text("Open T3")
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.system(size: 10, weight: .semibold))
                             Image(systemName: "arrow.up.right")
-                                .font(.system(size: 8, weight: .bold))
+                                .font(.system(size: 8.5, weight: .bold))
                         }
-                        .foregroundStyle(NotchTheme.appleBlue)
-                        .padding(.horizontal, 7.5)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(NotchTheme.appleBlue.opacity(0.15)))
+                        .foregroundStyle(NotchTheme.accent)
+                        .padding(.horizontal, 8.5)
+                        .padding(.vertical, 3.5)
+                        .background(Capsule().fill(NotchTheme.accent.opacity(0.15)))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NotchPressStyle())
                 }
 
                 if state.t3Code.pendingApprovalsCount > 0 {
@@ -93,26 +92,26 @@ struct AgentsTabView: View {
                         HStack(spacing: 6) {
                             PulsingDot(color: NotchTheme.amber, size: 5)
                             Text("\(state.t3Code.pendingApprovalsCount) awaiting your input")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(NotchTheme.amber)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(NotchTheme.amber.opacity(0.8))
                         }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
                                 .fill(NotchTheme.amber.opacity(0.14))
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NotchPressStyle())
                 }
 
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 5) {
-                        ForEach(state.t3Code.activeRuns) { run in
+                    VStack(spacing: 6.5) {
+                        ForEach(state.t3Code.activeThreads) { run in
                             AgentActivityRow(run: run) {
                                 state.t3Code.openT3Code()
                             }
@@ -124,10 +123,10 @@ struct AgentsTabView: View {
                         }
                         if state.t3Code.activeRuns.isEmpty && state.t3Code.recentRuns.isEmpty {
                             Text("No recent T3 Code runs.")
-                                .font(.system(size: 11))
+                                .font(.system(size: 11.5))
                                 .foregroundStyle(NotchTheme.subtleText)
                                 .frame(maxWidth: .infinity, alignment: .center)
-                                .padding(.top, 36)
+                                .padding(.top, 40)
                         }
                     }
                 }
@@ -137,109 +136,88 @@ struct AgentsTabView: View {
     }
 }
 
-private struct ProviderQuotaGaugeCard: View {
+private struct ProviderUsage: View {
     let provider: T3ProviderLimit
+    let lowLimits: [T3LowLimit]
+    @State private var expanded = false
 
-    private var highlightWindow: T3UsageWindow? {
-        // Highlight whichever window has higher pressure (or primary session if tied)
-        provider.windows.max(by: { $0.usedPercent < $1.usedPercent }) ?? provider.primaryWindow
+    private var summary: [T3UsageWindow] {
+        var result = Array(provider.windows.prefix(2))
+        if let session = provider.primaryWindow, let weekly = provider.weeklyWindow, session.id != weekly.id {
+            result = [session, weekly]
+        }
+        for window in provider.windows where !result.contains(window) && isLow(window) {
+            result.append(window)
+        }
+        return result
     }
 
-    private var displayWindows: [T3UsageWindow] {
-        // Prefer Session & Weekly primary windows cleanly
-        let session = provider.windows.first(where: { $0.kind == "session" })
-        let weekly = provider.windows.first(where: { $0.kind == "weekly" })
-        var list: [T3UsageWindow] = []
-        if let s = session { list.append(s) }
-        if let w = weekly { list.append(w) }
-        if list.isEmpty { list = Array(provider.windows.prefix(2)) }
-        return list
+    private func isLow(_ window: T3UsageWindow) -> Bool {
+        lowLimits.contains { $0.id == window.id }
     }
 
     var body: some View {
-        HStack(spacing: 11) {
-            // Circular Apple-style Usage Ring
-            let pct = highlightWindow?.usedPercent ?? 0
-            let ringColor = NotchTheme.usageColor(for: pct)
-
-            ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(0.10), lineWidth: 3.8)
-
-                Circle()
-                    .trim(from: 0, to: max(0.02, CGFloat(pct / 100.0)))
-                    .stroke(
-                        ringColor,
-                        style: StrokeStyle(lineWidth: 3.8, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-
-                Text("\(Int(pct.rounded()))%")
-                    .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(provider.displayName)
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
-            }
-            .frame(width: 40, height: 40)
-
-            // Provider details & Session / Weekly breakdown
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(provider.displayName)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Spacer()
-                    if let highlight = highlightWindow, let reset = highlight.resetCountdown {
-                        Text("↻ \(reset)")
-                            .font(.system(size: 9, weight: .medium, design: .rounded).monospacedDigit())
-                            .foregroundStyle(NotchTheme.subtleText)
-                    }
+                if let low = lowLimits.first(where: { provider.windows.contains($0.window) }) {
+                    Text("\(low.remainingText) left")
+                        .foregroundStyle(NotchTheme.amber)
+                        .help(low.summary)
                 }
-
-                if displayWindows.isEmpty {
-                    Text(provider.needsUsageAccess ? "Enable in T3 settings" : "No windows")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(NotchTheme.subtleText)
-                } else {
-                    VStack(spacing: 3.5) {
-                        ForEach(displayWindows) { win in
-                            HStack(spacing: 6) {
-                                Text(shortWindowLabel(win))
-                                    .font(.system(size: 9.5, weight: .medium))
-                                    .foregroundStyle(NotchTheme.subtleText)
-                                    .frame(width: 40, alignment: .leading)
-
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.white.opacity(0.10))
-                                        Capsule()
-                                            .fill(NotchTheme.usageColor(for: win.usedPercent))
-                                            .frame(width: max(3, geo.size.width * (win.usedPercent / 100.0)))
-                                    }
-                                }
-                                .frame(height: 3.5)
-
-                                Text("\(Int(win.usedPercent.rounded()))%")
-                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(Color.white.opacity(0.84))
-                                    .frame(width: 26, alignment: .trailing)
-                            }
+                Spacer()
+                if provider.windows.count > summary.count {
+                    Button {
+                        withAnimation(NotchMotion.tabSwitch) { expanded.toggle() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(expanded ? "Less" : "+\(provider.windows.count - summary.count) more")
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 9))
+                        }
+                        .foregroundStyle(NotchTheme.accent)
+                    }
+                    .buttonStyle(NotchPressStyle())
+                }
+            }
+            if provider.windows.isEmpty {
+                Text(provider.needsUsageAccess ? "Enable usage in T3 Code" : "Usage unavailable")
+                    .foregroundStyle(NotchTheme.subtleText)
+            }
+            ForEach(expanded ? provider.windows : summary) { window in
+                HStack(spacing: 6) {
+                    let wide = expanded || summary.count > 2 || window.label.count > 8
+                    Text(wide ? window.label : (window.kind == "weekly" ? "Week" : window.label))
+                        .frame(width: wide ? 83 : 48, alignment: .leading)
+                        .lineLimit(wide ? 2 : 1)
+                        .help(window.label)
+                    UsageMeter(percent: window.usedPercent)
+                    Text("\(Int(window.usedPercent.rounded()))%")
+                        .frame(width: 34, alignment: .trailing)
+                        .foregroundStyle(isLow(window) ? NotchTheme.amber : .white)
+                        .help("Usage · \(Int(window.remainingPercent))% left")
+                    HStack(spacing: 3) {
+                        if let reset = window.resetCountdown {
+                            Image(systemName: "arrow.clockwise").font(.system(size: 9))
+                            Text(reset)
                         }
                     }
+                    .frame(width: 62, alignment: .trailing)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+                    .help("Time until reset")
                 }
+                .accessibilityElement(children: .combine)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8.5)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(NotchTheme.softSurface)
-        )
-    }
-
-    private func shortWindowLabel(_ win: T3UsageWindow) -> String {
-        if win.kind == "session" { return "5h" }
-        if win.kind == "weekly" { return "Week" }
-        return win.label
+        .font(.system(size: 11, weight: .medium).monospacedDigit())
+        .foregroundStyle(NotchTheme.secondaryText)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .background(NotchTheme.graphite, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }
 
@@ -251,7 +229,7 @@ private struct AgentActivityRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 9) {
                 Group {
                     if run.hasPendingApproval {
                         PulsingDot(color: NotchTheme.amber, size: 5.5)
@@ -259,35 +237,35 @@ private struct AgentActivityRow: View {
                         PulsingDot(color: NotchTheme.emerald, size: 5.5)
                     } else if run.status == "completed" {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(Color.white.opacity(0.38))
                     } else if run.status == "failed" {
                         Image(systemName: "exclamationmark.circle.fill")
-                            .font(.system(size: 11))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(NotchTheme.coral)
                     } else {
                         Image(systemName: "minus.circle.fill")
-                            .font(.system(size: 11))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(Color.white.opacity(0.26))
                     }
                 }
-                .frame(width: 14)
+                .frame(width: 15)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2.5) {
                     Text(run.threadTitle)
-                        .font(.system(size: 11, weight: run.isRunning ? .semibold : .medium))
-                        .foregroundStyle(run.isRunning ? .white : Color.white.opacity(0.86))
+                        .font(.system(size: 12.5, weight: run.isRunning ? .semibold : .medium))
+                        .foregroundStyle(run.isRunning ? .white : Color.white.opacity(0.88))
                         .lineLimit(1)
 
                     HStack(spacing: 5) {
                         Text(run.projectTitle)
-                            .font(.system(size: 9.5, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(NotchTheme.subtleText)
                             .lineLimit(1)
                         Text("·")
                             .foregroundStyle(Color.white.opacity(0.25))
                         Text(run.cleanProviderName)
-                            .font(.system(size: 9.5, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.62))
                     }
                 }
@@ -296,29 +274,34 @@ private struct AgentActivityRow: View {
 
                 if run.isRunning {
                     Text(run.elapsedText.isEmpty ? "Live" : run.elapsedText)
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(NotchTheme.emerald)
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 2)
+                        .contentTransition(.numericText())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
                         .background(Capsule().fill(NotchTheme.emerald.opacity(0.15)))
                 } else {
                     Text(run.elapsedText.isEmpty ? run.status.capitalized : run.elapsedText)
-                        .font(.system(size: 9.5, weight: .medium, design: .rounded).monospacedDigit())
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded).monospacedDigit())
                         .foregroundStyle(NotchTheme.subtleText)
                 }
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6.5)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7.5)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(
                         run.isRunning
                             ? NotchTheme.emerald.opacity(isHovering ? 0.16 : 0.10)
-                            : (isHovering ? Color.white.opacity(0.08) : Color.white.opacity(0.035))
+                            : (isHovering ? Color.white.opacity(0.08) : NotchTheme.softSurface)
                     )
             )
         }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
+        .buttonStyle(NotchPressStyle(scale: 0.97))
+        .onHover { h in
+            withAnimation(NotchMotion.micro) {
+                isHovering = h
+            }
+        }
     }
 }

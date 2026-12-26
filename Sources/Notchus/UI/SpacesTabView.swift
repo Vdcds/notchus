@@ -4,60 +4,38 @@ struct SpacesTabView: View {
     @Bindable var state: NotchState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Header
-            HStack(spacing: 6) {
-                Text("Spaces")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-
-                if let curr = state.spaces.currentSpace {
-                    Text("Space \(curr.index) of \(state.spaces.spaces.count)")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(NotchTheme.appleBlue)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(NotchTheme.appleBlue.opacity(0.16)))
-                }
-
-                Spacer()
-
-                Text("Auto-syncs Mission Control order")
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(NotchTheme.subtleText)
-
-                Button {
-                    state.spaces.refresh(triggerPeekIfFullScreen: false)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 10, weight: .medium))
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Mission Control").font(.system(size: 14, weight: .semibold))
+                if let current = state.spaces.currentSpace {
+                    Text("Space \(current.index) of \(state.spaces.spaces.count)")
+                        .font(.system(size: 12))
                         .foregroundStyle(NotchTheme.subtleText)
                 }
-                .buttonStyle(.plain)
+                Spacer()
+                HoverIconButton(symbol: "arrow.clockwise", helpText: "Refresh desktops") {
+                    state.spaces.refresh(triggerPeekIfFullScreen: false)
+                }
             }
-
             if state.spaces.spaces.isEmpty {
-                Spacer()
-                Text("No macOS Spaces detected.")
-                    .font(.system(size: 11.5))
+                Text("No desktops available")
                     .foregroundStyle(NotchTheme.subtleText)
-                    .frame(maxWidth: .infinity)
-                Spacer()
+                    .frame(maxHeight: .infinity)
             } else {
-                // Mini Mission-Control horizontal visual desktop cards
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(state.spaces.spaces) { space in
-                            SpacePreviewCard(
-                                space: space,
-                                onSelectSpace: { state.spaces.switchTo(space: space) },
-                                onSelectApp: { app in state.spaces.switchTo(app: app) }
-                            )
+                ScrollViewReader { scroll in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(state.spaces.spaces) { space in
+                                SpacePreviewCard(space: space, onSelectSpace: {
+                                    state.spaces.switchTo(space: space)
+                                }, onSelectApp: { app in state.spaces.switchTo(app: app) })
+                            }
                         }
                     }
-                    .padding(.vertical, 2)
+                    .onChange(of: state.spaces.currentSpace?.id, initial: true) { _, id in
+                        if let id { scroll.scrollTo(id, anchor: .center) }
+                    }
                 }
-                .frame(maxHeight: .infinity)
             }
         }
     }
@@ -67,106 +45,67 @@ private struct SpacePreviewCard: View {
     let space: DesktopSpace
     let onSelectSpace: () -> Void
     let onSelectApp: (SpaceAppInfo) -> Void
+    @State private var hovered = false
 
-    @State private var isHovering = false
+    private var tint: Color {
+        if space.isCurrent { return NotchTheme.accent }
+        let palette = [Color(red: 0.63, green: 0.71, blue: 0.9),
+                       Color(red: 0.93, green: 0.67, blue: 0.49),
+                       Color(red: 0.77, green: 0.66, blue: 0.87)]
+        return palette[space.id % palette.count]
+    }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Button(action: onSelectSpace) {
-            VStack(alignment: .leading, spacing: 8) {
-                // Top miniature screen bezel header
-                HStack(spacing: 6) {
-                    Text("\(space.index)")
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(space.isCurrent ? .white : Color.white.opacity(0.75))
-                        .frame(width: 20, height: 20)
-                        .background(
-                            Circle()
-                                .fill(space.isCurrent ? NotchTheme.appleBlue : Color.white.opacity(0.12))
-                        )
-
-                    VStack(alignment: .leading, spacing: 0.5) {
-                        Text(space.isFullScreen ? "Full Screen" : "Desktop \(space.index)")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.92))
-                        if space.isCurrent {
-                            Text("You are here")
-                                .font(.system(size: 8.5, weight: .semibold))
-                                .foregroundStyle(NotchTheme.appleBlue)
+            VStack(alignment: .leading, spacing: 0) {
+                RidgeLandscape(phase: Double(space.id) * 1.7, tint: tint)
+                    .overlay(alignment: .topLeading) {
+                        HStack(spacing: 6) {
+                            Text("\(space.index)").font(.system(size: 12, weight: .semibold))
+                                .frame(width: 24, height: 24)
+                                .foregroundStyle(space.isCurrent ? .black : .white)
+                                .background(space.isCurrent ? NotchTheme.accent : .black.opacity(0.45), in: Circle())
+                            if space.isCurrent { Text("Current").font(.system(size: 11, weight: .semibold)) }
                         }
+                        .padding(11)
                     }
-
-                    Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(space.apps.isEmpty ? "Empty desktop" : space.shortLabel)
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                    Text(space.isFullScreen ? "Full screen" : "Desktop \(space.index)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(NotchTheme.subtleText)
                 }
-
-                Spacer(minLength: 0)
-
-                // App icons & names inside this space
-                if space.apps.isEmpty {
-                    HStack(spacing: 5) {
-                        Image(systemName: "macwindow")
-                            .font(.system(size: 11))
-                            .foregroundStyle(NotchTheme.subtleText)
-                        Text("Empty Desktop")
-                            .font(.system(size: 10))
-                            .foregroundStyle(NotchTheme.subtleText)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 12)
+            }
+            .frame(width: 186, height: 168)
+            .foregroundStyle(.white)
+            .background(NotchTheme.graphite)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(space.isCurrent ? NotchTheme.accent : .white.opacity(hovered ? 0.36 : 0.08),
+                                        lineWidth: space.isCurrent ? 1.5 : 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(NotchPressStyle())
+        .accessibilityAddTraits(space.isCurrent ? .isSelected : [])
+        .help(space.summaryList)
+        .overlay(alignment: .leading) {
+            HStack(spacing: 3) {
+                ForEach(space.apps.prefix(4)) { app in
+                    Button { onSelectApp(app) } label: {
+                        AppIconView(image: app.icon, size: 36, cornerRadius: 8)
+                            .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
                     }
-                } else if space.apps.count == 1, let only = space.apps.first {
-                    HStack(spacing: 8) {
-                        AppIconView(image: only.icon, size: 28, cornerRadius: 7)
-                        Text(space.shortLabel)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: -4) {
-                            ForEach(space.apps.prefix(4)) { app in
-                                AppIconView(image: app.icon, size: 22, cornerRadius: 5.5)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                            .stroke(Color.black.opacity(0.7), lineWidth: 1)
-                                    )
-                                    .onTapGesture { onSelectApp(app) }
-                            }
-                        }
-                        Text(space.apps.prefix(2).map(\.name).joined(separator: ", "))
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(NotchTheme.secondaryText)
-                            .lineLimit(1)
-                    }
+                    .buttonStyle(NotchPressStyle())
+                    .help(app.name)
+                    .accessibilityLabel(app.name)
                 }
             }
-            .padding(11)
-            .frame(width: 142, height: 112, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: space.isCurrent
-                                ? [NotchTheme.appleBlue.opacity(0.24), NotchTheme.appleBlue.opacity(0.08)]
-                                : [Color.white.opacity(isHovering ? 0.11 : 0.065), Color.white.opacity(0.03)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(
-                                space.isCurrent
-                                    ? NotchTheme.appleBlue.opacity(0.55)
-                                    : Color.white.opacity(isHovering ? 0.18 : 0.07),
-                                lineWidth: space.isCurrent ? 1.0 : 0.5
-                            )
-                    )
-            )
-            .scaleEffect(isHovering ? 1.02 : 1.0)
+            .padding(.leading, 11)
         }
-        .buttonStyle(.plain)
-        .onHover { h in
-            withAnimation(.easeOut(duration: 0.14)) {
-                isHovering = h
-            }
-        }
+        .onHover { hovered = $0 }
     }
 }

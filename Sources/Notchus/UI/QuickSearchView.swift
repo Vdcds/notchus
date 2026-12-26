@@ -77,8 +77,41 @@ struct QuickSearchView: View {
             }
         }
 
+        // 3b. Active Todos & Reminders
+        for item in state.todos.activeItems {
+            if q.isEmpty || item.title.lowercased().contains(q) || "todo reminder task".contains(q) {
+                results.append(
+                    SearchHit(
+                        id: "todo-\(item.id.uuidString)",
+                        title: item.title,
+                        subtitle: item.reminderBadgeText.map { "Reminder · \($0)" } ?? "Todo item",
+                        badge: "Todo",
+                        icon: nil,
+                        symbol: "checklist"
+                    ) {
+                        state.activeTab = .todos
+                        state.closeSearch()
+                    }
+                )
+            }
+        }
+
         // 4. Built-in Quick Commands
         let actions: [(String, String, String, () -> Void)] = [
+            ("Start 5m Timer", "Launch countdown timer in chronograph view", "timer", {
+                state.clock.subMode = .timer
+                state.clock.setTimerPreset(minutes: 5, label: "5m Timer")
+                state.clock.toggleTimer()
+                state.activeTab = .clock
+            }),
+            ("Open Stopwatch", "Start precision lap chronograph", "stopwatch", {
+                state.clock.subMode = .stopwatch
+                state.activeTab = .clock
+            }),
+            ("New Todo / Reminder", "Add a task or scheduled reminder", "plus.circle.fill", {
+                state.activeTab = .todos
+                state.todos.isAddingNew = true
+            }),
             ("Start Global Dictation", "Transcribe voice live in the notch & insert at cursor (⌃⌥D)", "mic.fill", { state.toggleDictation() }),
             ("Open Teleprompter", "Scroll a script right beneath your webcam", "text.quote", { state.activeTab = .teleprompter }),
             ("Play / Pause Media", "Control current Music or YouTube playback", "playpause.fill", { state.media.togglePlayPause() }),
@@ -116,9 +149,9 @@ struct QuickSearchView: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(NotchTheme.subtleText)
 
-                TextField("Search menu bar apps, spaces, T3 agents, or actions...", text: $state.searchQuery)
+                TextField("Search apps, spaces, agents, tasks and actions…", text: $state.searchQuery)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.white)
                     .focused($fieldFocused)
                     .onSubmit {
@@ -155,20 +188,21 @@ struct QuickSearchView: View {
                     .fill(Color.white.opacity(0.09))
                     .overlay(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6)
+                            .strokeBorder(NotchTheme.accent.opacity(fieldFocused ? 0.60 : 0.14), lineWidth: 0.8)
                     )
             )
 
             // Live Results List
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 4) {
-                    if hits.isEmpty {
+                    let results = hits
+                    if results.isEmpty {
                         Text("No matches for \"\(state.searchQuery)\"")
                             .font(.system(size: 11.5))
                             .foregroundStyle(NotchTheme.subtleText)
                             .padding(.top, 36)
                     } else {
-                        ForEach(hits) { hit in
+                        ForEach(results) { hit in
                             Button(action: hit.action) {
                                 HStack(spacing: 9) {
                                     if let img = hit.icon {
@@ -176,24 +210,29 @@ struct QuickSearchView: View {
                                     } else if let sym = hit.symbol {
                                         Image(systemName: sym)
                                             .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(NotchTheme.appleBlue)
+                                            .foregroundStyle(NotchTheme.accent)
                                             .frame(width: 20, height: 20)
-                                            .background(RoundedRectangle(cornerRadius: 5).fill(NotchTheme.appleBlue.opacity(0.16)))
+                                            .background(RoundedRectangle(cornerRadius: 5).fill(NotchTheme.accent.opacity(0.16)))
                                     }
 
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(hit.title)
-                                            .font(.system(size: 11.5, weight: .semibold))
+                                            .font(.system(size: 12.5, weight: .semibold))
                                             .foregroundStyle(.white)
                                             .lineLimit(1)
                                         Text(hit.subtitle)
-                                            .font(.system(size: 10))
+                                            .font(.system(size: 11))
                                             .foregroundStyle(NotchTheme.subtleText)
                                             .lineLimit(1)
                                     }
 
                                     Spacer()
 
+                                    if hit.id == results.first?.id {
+                                        Image(systemName: "return")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(NotchTheme.accent)
+                                    }
                                     Text(hit.badge)
                                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                                         .foregroundStyle(Color.white.opacity(0.72))
@@ -205,10 +244,10 @@ struct QuickSearchView: View {
                                 .padding(.vertical, 6)
                                 .background(
                                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .fill(Color.white.opacity(0.05))
+                                        .fill(hit.id == results.first?.id ? NotchTheme.accent.opacity(0.13) : NotchTheme.softSurface)
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(NotchPressStyle(scale: 0.985))
                         }
                     }
                 }

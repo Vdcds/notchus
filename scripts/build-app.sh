@@ -32,6 +32,10 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/Notchus"
 chmod +x "$MACOS_DIR/Notchus"
 
+if [[ -d "$ROOT_DIR/Resources/MiniCDS" ]]; then
+  cp -R "$ROOT_DIR/Resources/MiniCDS" "$RESOURCES_DIR/MiniCDS"
+fi
+
 cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -54,9 +58,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.10</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>110</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>LSUIElement</key>
@@ -69,6 +73,10 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <string>Notchus uses the microphone for global voice dictation.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Notchus uses on-device speech recognition to transcribe your voice into your active cursor and show live dictation in the notch.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Notchus shows upcoming calendar meetings and one-click Join links right in the notch.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Notchus shows upcoming calendar meetings and one-click Join links right in the notch.</string>
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
 </dict>
@@ -197,7 +205,8 @@ iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
 rm -rf "$ICONSET_DIR"
 
 echo "▸ Ad-hoc signing $APP_BUNDLE..."
-codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null 2>&1 || true
+codesign --force --deep --sign - "$APP_BUNDLE"
+codesign --verify --deep --strict "$APP_BUNDLE"
 
 echo "✓ Built $APP_BUNDLE"
 echo "  Run with: open \"$APP_BUNDLE\""
