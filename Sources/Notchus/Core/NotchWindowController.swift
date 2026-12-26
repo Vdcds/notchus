@@ -1,0 +1,359 @@
+import AppKit
+import Carbon.HIToolbox
+import SwiftUI
+
+final class NotchPanel: NSPanel {
+    var allowsKeyFocus: Bool = false
+
+    override var canBecomeKey: Bool {
+        allowsKeyFocus
+    }
+
+    override var canBecomeMain: Bool {
+        false
+    }
+}
+
+@MainActor
+final class NotchWindowController {
+    let state: NotchState
+    private let panel: NotchPanel
+    private let hostingView: NSHostingView<NotchRootView>
+
+    private var globalMouseMoveMonitor: Any?
+    private var localMouseMoveMonitor: Any?
+    private var globalMouseDownMonitor: Any?
+    private var localKeyMonitor: Any?
+    private var screenObserver: NSObjectProtocol?
+    private var toggleHotKeyRef: EventHotKeyRef?
+    private var dictateHotKeyRef: EventHotKeyRef?
+    private var hotKeyHandlerRef: EventHandlerRef?
+
+    private var hoverOpenTask: Task<Void, Never>?
+    private var hoverCloseTask: Task<Void, Never>?
+
+    init(state: NotchState) {
+        self.state = state
+
+        let initialGeom = state.geometry
+        let panel = NotchPanel(
+            contentRect: initialGeom.hostPanelFrame,
+            styleMask: [.borderless, .nonactivatingPanel, .utilityWindow],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.isMovable = false
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.worksWhenModal = true
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.ignoresMouseEvents = true
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 3)
+        panel.collectionBehavior = [
+            .canJoinAllSpaces,
+            .stationary,
+            .ignoresCycle,
+            .fullScreenAuxiliary
+        ]
+
+        let rootView = NotchRootView(state: state)
+        let hosting = NSHostingView(rootView: rootView)
+        hosting.frame = NSRect(origin: .zero, size: initialGeom.hostPanelFrame.size)
+        hosting.autoresizingMask = [.width, .height]
+        hosting.wantsLayer = true
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+
+        panel.contentView = hosting
+        self.panel = panel
+        self.hostingView = hosting
+
+        setupMonitors()
+        registerGlobalHotKeys()
+        observeScreenChanges()
+    }
+
+    deinit {
+        if let m = globalMouseMoveMonitor { NSEvent.removeMonitor(m) }
+        if let m = localMouseMoveMonitor { NSEvent.removeMonitor(m) }
+        if let m = globalMouseDownMonitor { NSEvent.removeMonitor(m) }
+        if let m = localKeyMonitor { NSEvent.removeMonitor(m) }
+        if let obs = screenObserver { NotificationCenter.default.removeObserver(obs) }
+        if let hk = toggleHotKeyRef { UnregisterEventHotKey(hk) }
+        if let hk = dictateHotKeyRef { UnregisterEventHotKey(hk) }
+        if let handler = hotKeyHandlerRef { RemoveEventHandler(handler) }
+    }
+
+    func show() {
+        repositionPanel()
+        panel.orderFrontRegardless()
+    }
+
+    private func observeScreenChanges() {
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.repositionPanel()
+            }
+        }
+    }
+
+    private func repositionPanel() {
+        let geom = NotchGeometry.current()
+        state.geometry = geom
+        panel.setFrame(geom.hostPanelFrame, display: true)
+    }
+
+    private func setupMonitors() {
+        globalMouseMoveMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
+            let loc = NSEvent.mouseLocation
+            Task { @MainActor [weak self] in
+                self?.handlePointerMove(at: loc)
+            }
+        }
+
+        localMouseMoveMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
+            let loc = NSEvent.mouseLocation
+            Task { @MainActor [weak self] in
+                self?.handlePointerMove(at: loc)
+            }
+            return event
+        }
+
+        globalMouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            let loc = NSEvent.mouseLocation
+            Task { @MainActor [weak self] in
+                self?.handleGlobalClick(at: loc)
+            }
+        }
+
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+            guard let self else { return event }
+            if event.keyCode == 53 { // Escape
+                if self.state.mode == .dictating {
+                    self.state.cancelDictation()
+                    return nil
+                } else if self.state.isSearching {
+                    self.state.closeSearch()
+                    self.syncKeyFocus()
+                    return nil
+                } else if self.state.teleprompter.isEditing {
+                    self.state.teleprompter.isEditing = false
+                    self.syncKeyFocus()
+                    return nil
+                } else if self.state.mode == .expanded {
+                    self.state.isPinned = false
+                    self.state.collapse(force: true)
+                    return nil
+                }
+            }
+            return event
+        }
+    }
+
+    private func handlePointerMove(at mousePoint: NSPoint) {
+        let geom = state.geometry
+        let currentSize = state.currentSurfaceSize
+        let surfaceRect = geom.surfaceScreenRect(width: currentSize.width, height: currentSize.height, padding: 10)
+        let triggerRect = geom.hoverTriggerRect
+
+        let insideSurface = surfaceRect.contains(mousePoint)
+        let insideTrigger = triggerRect.contains(mousePoint)
+
+        // Capture pointer events ONLY when hovering over the visible notch surface
+        let shouldAcceptMouse = (state.mode == .expanded && insideSurface)
+            || (state.mode == .dictating && insideSurface)
+            || (state.mode == .peekingSpaces && insideSurface)
+            || (state.mode == .collapsed && state.hasLiveAmbientActivity && insideSurface)
+
+        if panel.ignoresMouseEvents == shouldAcceptMouse {
+            panel.ignoresMouseEvents = !shouldAcceptMouse
+        }
+
+        syncKeyFocus()
+
+        switch state.mode {
+        case .dictating:
+            // Stay in sleek dictation pill until user stops/cancels — never accidentally steal focus or expand over it
+            hoverOpenTask?.cancel()
+            hoverOpenTask = nil
+            hoverCloseTask?.cancel()
+            hoverCloseTask = nil
+
+        case .collapsed, .peekingSpaces:
+            if insideTrigger || (state.mode == .peekingSpaces && insideSurface) {
+                hoverCloseTask?.cancel()
+                if hoverOpenTask == nil {
+                    let delayNs = UInt64(max(20, state.hoverDelayMs)) * 1_000_000
+                    hoverOpenTask = Task { [weak self] in
+                        try? await Task.sleep(nanoseconds: delayNs)
+                        guard !Task.isCancelled else { return }
+                        await MainActor.run {
+                            guard let self, self.state.mode != .dictating else { return }
+                            self.hoverOpenTask = nil
+                            let latestPoint = NSEvent.mouseLocation
+                            if self.state.geometry.hoverTriggerRect.contains(latestPoint)
+                                || (self.state.mode == .peekingSpaces && self.state.geometry.surfaceScreenRect(
+                                    width: self.state.currentSurfaceSize.width,
+                                    height: self.state.currentSurfaceSize.height,
+                                    padding: 12
+                                ).contains(latestPoint)) {
+                                self.state.expand()
+                                self.panel.ignoresMouseEvents = false
+                                self.panel.orderFrontRegardless()
+                            }
+                        }
+                    }
+                }
+            } else {
+                hoverOpenTask?.cancel()
+                hoverOpenTask = nil
+            }
+
+        case .expanded:
+            if insideSurface || insideTrigger {
+                hoverCloseTask?.cancel()
+                hoverCloseTask = nil
+            } else {
+                if !state.isPinned
+                    && !state.isInteractingWithControl
+                    && !state.isSearching
+                    && !state.teleprompter.isPlaying
+                    && !state.teleprompter.isEditing
+                    && hoverCloseTask == nil {
+                    hoverCloseTask = Task { [weak self] in
+                        try? await Task.sleep(nanoseconds: 300_000_000)
+                        guard !Task.isCancelled else { return }
+                        await MainActor.run {
+                            guard let self else { return }
+                            self.hoverCloseTask = nil
+                            let latestPoint = NSEvent.mouseLocation
+                            let latestRect = self.state.geometry.surfaceScreenRect(
+                                width: self.state.currentSurfaceSize.width,
+                                height: self.state.currentSurfaceSize.height,
+                                padding: 12
+                            )
+                            if !latestRect.contains(latestPoint)
+                                && !self.state.isPinned
+                                && !self.state.isInteractingWithControl
+                                && !self.state.isSearching
+                                && !self.state.teleprompter.isPlaying
+                                && !self.state.teleprompter.isEditing {
+                                self.state.collapse()
+                                self.panel.ignoresMouseEvents = true
+                                self.syncKeyFocus()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func handleGlobalClick(at mousePoint: NSPoint) {
+        guard state.mode == .expanded else { return }
+        let rect = state.geometry.surfaceScreenRect(
+            width: state.currentSurfaceSize.width,
+            height: state.currentSurfaceSize.height,
+            padding: 8
+        )
+        if !rect.contains(mousePoint) {
+            if state.isSearching {
+                state.closeSearch()
+                syncKeyFocus()
+            }
+            if state.teleprompter.isEditing {
+                state.teleprompter.isEditing = false
+                syncKeyFocus()
+            }
+            if !state.isPinned && !state.teleprompter.isPlaying {
+                state.collapse(force: true)
+                panel.ignoresMouseEvents = true
+            }
+        }
+    }
+
+    private func syncKeyFocus() {
+        let needsKey = state.needsKeyboardFocus
+        if panel.allowsKeyFocus != needsKey {
+            panel.allowsKeyFocus = needsKey
+            if needsKey {
+                NSApp.activate(ignoringOtherApps: true)
+                panel.makeKeyAndOrderFront(nil)
+            } else {
+                panel.resignKey()
+            }
+        }
+    }
+
+    // MARK: - Global Hotkeys (⌃⌥N Toggle Notch, ⌃⌥D Global Dictation)
+
+    private func registerGlobalHotKeys() {
+        var eventSpec = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
+
+        let selfPtr = Unmanaged.passUnretained(self).toOpaque()
+        let callback: EventHandlerUPP = { _, event, userData in
+            guard let userData, let event else { return noErr }
+            var hkID = EventHotKeyID()
+            GetEventParameter(
+                event,
+                EventParamName(kEventParamDirectObject),
+                EventParamType(typeEventHotKeyID),
+                nil,
+                MemoryLayout<EventHotKeyID>.size,
+                nil,
+                &hkID
+            )
+            let controller = Unmanaged<NotchWindowController>.fromOpaque(userData).takeUnretainedValue()
+            let id = hkID.id
+            Task { @MainActor in
+                if id == 1 {
+                    controller.toggleNotchFromHotKey()
+                } else if id == 2 {
+                    controller.toggleDictationFromHotKey()
+                }
+            }
+            return noErr
+        }
+
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            callback,
+            1,
+            &eventSpec,
+            selfPtr,
+            &hotKeyHandlerRef
+        )
+
+        let modifiers = UInt32(controlKey | optionKey)
+
+        let notchKeyID = EventHotKeyID(signature: OSType(0x4E544348), id: 1) // 'NTCH'
+        RegisterEventHotKey(UInt32(kVK_ANSI_N), modifiers, notchKeyID, GetApplicationEventTarget(), 0, &toggleHotKeyRef)
+
+        let dictateKeyID = EventHotKeyID(signature: OSType(0x4E544348), id: 2)
+        RegisterEventHotKey(UInt32(kVK_ANSI_D), modifiers, dictateKeyID, GetApplicationEventTarget(), 0, &dictateHotKeyRef)
+    }
+
+    private func toggleNotchFromHotKey() {
+        state.toggleExpanded()
+        let isExpanded = state.mode == .expanded
+        panel.ignoresMouseEvents = !isExpanded
+        if isExpanded {
+            panel.orderFrontRegardless()
+        }
+    }
+
+    private func toggleDictationFromHotKey() {
+        state.toggleDictation()
+        panel.allowsKeyFocus = false // NEVER steal focus from the app where the user's cursor sits!
+        panel.orderFrontRegardless()
+    }
+}

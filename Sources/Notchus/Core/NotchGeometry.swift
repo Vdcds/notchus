@@ -1,0 +1,96 @@
+import AppKit
+import Foundation
+
+struct NotchGeometry: Equatable {
+    let screenFrame: CGRect
+    let hasPhysicalNotch: Bool
+    let physicalNotchWidth: CGFloat
+    let physicalNotchHeight: CGFloat
+
+    static let panelMaxWidth: CGFloat = 580
+    static let panelMaxHeight: CGFloat = 310
+
+    static let expandedWidth: CGFloat = 532
+    static let expandedHeight: CGFloat = 228
+    static let expandedCompactHeight: CGFloat = 220
+
+    /// Top-center x coordinate of the screen
+    var centerX: CGFloat {
+        screenFrame.midX
+    }
+
+    /// Top edge of the screen in AppKit coordinates
+    var topY: CGFloat {
+        screenFrame.maxY
+    }
+
+    /// Fixed transparent host panel frame anchored flush to top-center of screen
+    var hostPanelFrame: CGRect {
+        CGRect(
+            x: round(centerX - Self.panelMaxWidth / 2),
+            y: round(topY - Self.panelMaxHeight),
+            width: Self.panelMaxWidth,
+            height: Self.panelMaxHeight
+        )
+    }
+
+    /// Screen-space hit rect for triggering hover over the physical notch (slightly generous vertical band)
+    var hoverTriggerRect: CGRect {
+        let width = max(physicalNotchWidth + 44, 224)
+        let height = max(physicalNotchHeight + 6, 36)
+        return CGRect(
+            x: centerX - width / 2,
+            y: topY - height,
+            width: width,
+            height: height + 4
+        )
+    }
+
+    /// Compute exact screen-space rect for a centered top-anchored notch surface of given size
+    func surfaceScreenRect(width: CGFloat, height: CGFloat, padding: CGFloat = 0) -> CGRect {
+        let w = width + padding * 2
+        let h = height + padding
+        return CGRect(
+            x: centerX - w / 2,
+            y: topY - h,
+            width: w,
+            height: h + 4
+        )
+    }
+
+    static func current() -> NotchGeometry {
+        // Prefer the built-in display with a physical notch, else main screen
+        let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 })
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+
+        guard let screen else {
+            return NotchGeometry(
+                screenFrame: CGRect(x: 0, y: 0, width: 1470, height: 956),
+                hasPhysicalNotch: false,
+                physicalNotchWidth: 184,
+                physicalNotchHeight: 32
+            )
+        }
+
+        let topInset = screen.safeAreaInsets.top
+        let hasNotch = topInset > 0
+        var notchW: CGFloat = 184
+        if hasNotch,
+           let left = screen.auxiliaryTopLeftArea,
+           let right = screen.auxiliaryTopRightArea {
+            let gap = right.minX - left.maxX
+            if gap > 80 && gap < 400 {
+                notchW = gap
+            }
+        }
+        let notchH: CGFloat = hasNotch ? topInset : 30
+
+        return NotchGeometry(
+            screenFrame: screen.frame,
+            hasPhysicalNotch: hasNotch,
+            physicalNotchWidth: notchW,
+            physicalNotchHeight: notchH
+        )
+    }
+}
