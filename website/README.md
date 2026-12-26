@@ -1,0 +1,20 @@
+# Notchus v1.0 website
+
+A static React and TypeScript site built with Vite. Run these commands in `website/` with Node.js 26 and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Run `npm run build` to type-check the site and produce `dist/`. Run `npm run preview` to serve that build locally. The output uses relative URLs and can be deployed at the root of a static host or in a subdirectory.
+
+## Playground
+
+Select a mode in the wallpaper dock or use the notch toolbar. Select Idle and hover over the wings to preview Home. Clicking inside keeps it open. On a touch screen, tap the wings to open Home.
+
+While the simulator is in view, Control–Option–N toggles Home and Control–Option–D toggles dictation. Escape collapses the notch when it has keyboard focus. The demo uses sample media, transcripts, desktops, and T3 activity. It does not play audio, access a microphone, launch apps, or change system settings.
+
+## Assets
+
+Geist and Caveat are bundled from Fontsource. Their licenses are in `public/licenses/`. See [ARTWORK.md](./ARTWORK.md) for the original image prompts.

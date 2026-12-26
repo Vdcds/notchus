@@ -1,0 +1,173 @@
+@font-face {
+  font-family: Geist;
+  src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Caveat;
+  src: url('@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+:root {
+  font-family: Geist, sans-serif;
+  color: #121211;
+  background: #f8f8f6;
+  --paper: #f8f8f6;
+  --ink: #101010;
+  --orange: #ff632e;
+  --sweep: cubic-bezier(.2,.76,.25,1);
+  --spring: cubic-bezier(.24,1.23,.4,1);
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, pre { margin: 0 }
+a { color: inherit; text-decoration: none }
+button, textarea, input { color: inherit; border: none; background: none; padding: 0; font: inherit }
+button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+button { cursor: pointer }
+button:disabled { opacity: .4; cursor: default }
+svg { flex-shrink: 0 }
+:focus-visible { outline: 2px solid #fb763c; outline-offset: 3px }
+::selection { color: #14100f; background: #ffac8b }
+header, footer, nav, .wordmark, .github, .cta, footer a {
+  display: flex; align-items: center;
+}
+header, footer {
+  margin: 0 auto;
+  width: min(89%, 1480px);
+  justify-content: space-between;
+  height: 90px;
+}
+header { height: clamp(75px, 9.6vh, 90px); animation: arrive .75s var(--sweep) both }
+.wordmark { gap: 7px; font-size: 23px; letter-spacing: -.065em; font-weight: 670 }
+nav, footer { gap: 34px; font-size: 14px; font-weight: 510; letter-spacing: -.02em }
+nav a, footer a { transition: color .35s var(--sweep); gap: 6px }
+nav a:hover, footer a:hover { color: #ad461b }
+.github { gap: 7px }
+nav .github { border-left: 1px solid #16130a27; padding-left: 30px }
+.github svg:last-child, .cta svg:last-child { transition: transform .38s var(--spring) }
+.github:hover svg:last-child, .cta:hover svg:last-child { transform: translate(2px,-2px) }
+.hero {
+  text-align: center;
+  padding: clamp(22px, 24vh - 170px, 80px) 18px clamp(40px, 18vh - 110px, 82px);
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(13px) } }
+.hero > *, #playground { animation: arrive .85s var(--sweep) both }
+.hero h1 {
+  font-weight: 560;
+  font-size: clamp(96px,min(10.7vw,16vh),172px);
+  line-height: 1;
+  display: inline-block;
+  position: relative;
+  letter-spacing: -.075em;
+  padding-right: .08em;
+}
+.hero h1 span {
+  position: absolute;
+  top: 14%;
+  left: calc(100% + 7px);
+  letter-spacing: -.025em;
+  font: 500 clamp(12px,1vw,16px)/1.1 var(--mono);
+  color: #62615f;
+  border-radius: 99px;
+  padding: .36em .67em;
+  box-shadow: inset 0 0 0 1px #16151130;
+}
+.hero p {
+  color: #494947;
+  margin: 17px auto 28px;
+  font-size: clamp(20px,1.75vw,29px);
+  letter-spacing: -.042em;
+  line-height: 1.3;
+  animation-delay: .06s;
+}
+.cta {
+  width: fit-content;
+  border-radius: 99px;
+  background: linear-gradient(#242423,#101010);
+  color: white;
+  box-shadow: 0 1px 2px #0002, inset 0 0 0 1px #080808, inset 0 2px 1px #ffffff38, 0 5px 13px #00000010;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 540;
+  letter-spacing: -.018em;
+  padding: 0 25px;
+  min-height: 52px;
+  transition: scale .38s var(--spring), box-shadow .35s var(--sweep);
+}
+.cta:hover { scale: 1.035; box-shadow: 0 8px 18px #15151620, inset 0 1px 1px #ffffff30 }
+.cta:active { scale: .98 }
+.hero .cta { margin: 0 auto; animation-delay: .12s }
+.hero .cta svg { margin: -2px 0 0 -2px }
+.hero small { display: block; color: #6c6c68; font-size: 13px; letter-spacing: -.01em; margin-top: 13px; animation-delay: .15s }
+.hero small b { font-weight: 500; margin: 0 4px }
+#playground { animation-delay: .16s; scroll-margin: 60px }
+h2, h3 { font-size: clamp(46px,5.7vw,92px); font-weight: 520; letter-spacing: -.073em; line-height: 1.01 }
+.small-label {
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: .055em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 10px;
+}
+.small-label span { width: 7px; height: 7px; border-radius: 50%; background: var(--orange) }
+.install-inner {
+  width: min(86%,1220px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1fr 1.08fr;
+  gap: 6%;
+  align-items: center;
+  padding-block: clamp(95px,13vw,215px);
+}
+#install h2 { margin: 26px 0 20px }
+#install h2+p { font-size: 18px; letter-spacing: -.02em; line-height: 1.55; color: #636260; max-width: 420px }
+#install .cta { margin-top: 35px }
+.terminal {
+  min-width: 0;
+  border-radius: 22px;
+  background: #151515;
+  color: #f9f8f7;
+  box-shadow: 0 0 0 1px #111, inset 0 1px #fff3, 0 14px 60px #16120e23;
+}
+.terminal > div, .terminal button, .terminal span { display: flex; align-items: center; gap: 7px }
+.terminal > div { font-size: 13px; color: #c0bdb9; padding: 14px 22px; justify-content: space-between; border-bottom: 1px solid #ffffff1f }
+.terminal i { border-radius: 50%; height: 10px; width: 10px; background: #ff674e }
+.terminal i:nth-of-type(2) { background: #ffc143 }
+.terminal i:nth-of-type(3) { background: #3ed27c }
+.terminal button { padding: 6px; color: white; font-size: 13px }
+.terminal button:hover { color: #ff9870 }
+.terminal pre { font: 13px/2 var(--mono); padding: 34px 25px 45px; white-space: pre-wrap; overflow-wrap: anywhere }
+footer { height: 118px; border-top: 1px solid #15130e26 }
+@media (max-height: 800px) and (min-width: 761px) {
+  header { height: 75px }
+  .hero { padding-top: 22px; padding-bottom: 40px }
+  .hero h1 { font-size: min(10.4vw,126px) }
+  .hero p { margin: 13px auto 23px }
+}
+@media (max-width: 900px) {
+  .install-inner { grid-template-columns: 1fr; gap: 48px }
+}
+@media (max-width: 760px) {
+  header,footer { width: 91%; height: 76px }
+  .wordmark { font-size: 20px; gap: 4px }
+  .wordmark img { width: 32px }
+  nav,footer { font-size: 13px; gap: 18px }
+  nav a:first-child { display: none }
+  nav .github { padding: 0; border: none; font-size: 0; gap: 0 }
+  nav .github svg:last-child { display: none }
+  .hero { padding-block: 46px 49px }
+  .hero h1 { font-size: clamp(64px,18vw,100px) }
+  .hero h1 span { font-size: 10px; left: 100% }
+  .hero p { font-size: 20px; max-width: 305px; margin: 17px auto 24px; text-wrap: balance }
+  .hero .cta { min-height: 48px; font-size: 15px; padding-inline: 22px }
+  .hero small { font-size: 12px }
+  footer .github { display: none }
+  footer { height: 98px }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto }
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}
