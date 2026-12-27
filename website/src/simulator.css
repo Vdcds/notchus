@@ -1,4 +1,4 @@
-#playground {
+.simulator {
   --curve: clamp(32px, 3.4vw, 60px);
   --rim: clamp(9px, 1.18vw, 19px);
   --deck: min(520px, 43vw);
@@ -107,7 +107,7 @@
   padding: 2.5cqw 5.4cqw 4.7cqw;
   animation: switch .43s var(--sweep);
 }
-@keyframes switch { from { opacity: 0; transform: scale(.965) translateY(-5px) } }
+@keyframes switch { from { opacity: 0 } }
 .panel > div { height: 28cqw }
 .panel small { font-size: 2.38cqw; display: block; color: #aeacb2 }
 .panel strong { font-weight: 590 }
@@ -182,11 +182,12 @@ input[type=range]:hover::-webkit-slider-thumb { scale: 1.45 }
   padding: 0 clamp(11px,1.08cqw,20px);
   height: 40px; border-radius: 32px;
   font-size: clamp(13px,1.07cqw,16px); font-weight: 510; letter-spacing: -.015em;
-  transition: color .35s var(--sweep), background .35s var(--sweep), transform .32s var(--spring);
+  transition: color .35s var(--sweep), background .35s var(--sweep);
 }
-.modes svg { font-size: 1.35em }
-.modes button:hover { background: #ffffff20; transform: translateY(-2px) }
-.modes button:active { transform: scale(.96) }
+.modes svg { font-size: 1.35em; transition: transform .32s var(--spring) }
+.modes button:hover { background: #ffffff20 }
+.modes button:hover svg { transform: translateY(-2px) }
+.modes button:active svg { transform: scale(.92) }
 .modes button[aria-pressed=true] { color: #151416; background: white; box-shadow: 0 2px 6px #0001 }
 
 /* Home, agent activity and monitor controls */
@@ -262,7 +263,7 @@ button[aria-pressed=true] .mini { outline: 2px solid white; outline-offset: 2px 
   .menu-bar div:first-child span:nth-last-child(-n+2) { display: none }
 }
 @media (max-width: 1070px) {
-  #playground { --deck: 452px }
+  .simulator { --deck: 452px }
   .menu-bar div:first-child span:nth-last-child(-n+3), .menu-bar div:last-child span { display: none }
   .annotation { left: calc(50% + var(--deck) * .55); gap: 4px }
   .annotation svg { width: 5cqw }
@@ -274,7 +275,7 @@ button[aria-pressed=true] .mini { outline: 2px solid white; outline-offset: 2px 
   .annotation, .menu-bar div:first-child span, .menu-bar div:last-child svg:nth-last-of-type(-n+2) { display: none }
 }
 @media (max-width: 790px) {
-  #playground { --deck: min(455px, 72vw) }
+  .simulator { --deck: min(455px, 72vw) }
   .menu-bar div:last-child { font-size: 0 }
   .menu-bar div:last-child svg { font-size: 17px }
   .menu-bar { padding-inline: 2.5% }
@@ -282,7 +283,7 @@ button[aria-pressed=true] .mini { outline: 2px solid white; outline-offset: 2px 
   .modes button { width: 10.2cqw; font-size: 11px }
 }
 @media (max-width: 630px) {
-  #playground { --deck: min(87vw, 442px); width: 96%; --depth: max(380px, 81vw); --rim: 7px; --curve: 25px }
+  .simulator { --deck: min(87vw, 442px); width: 96%; --depth: max(380px, 81vw); --rim: 7px; --curve: 25px }
   .shell { padding: 2.5px }
   .menu-bar { visibility: hidden }
   .controls { padding-block: 2cqw .6cqw; padding-inline: 2cqw }

@@ -18,3 +18,18 @@ While the simulator is in view, Control–Option–N toggles Home and Control–
 ## Assets
 
 Geist and Caveat are bundled from Fontsource. Their licenses are in `public/licenses/`. See [ARTWORK.md](./ARTWORK.md) for the original image prompts.
+
+## Motion and 3D
+
+Drag the laptop to rotate it. Scroll or use Try it live to bring the screen forward. The sky selector changes the lighting and wallpaper. GSAP ScrollTrigger controls the camera and chapter transitions. Three.js renders the hardware, with the actual React simulator projected over the display. The camera detail is an illustrative assembly. Both scenes share one WebGL context. Reduced motion and browsers without WebGL use a still render with a separate interactive playground.
+
+The production GLBs are checked in. The optional Blender build uses Python 3.13 and the Blender Python module. From the website directory, regenerate the models with the following commands.
+
+```sh
+python3.13 -m venv .test/blender
+.test/blender/bin/pip install bpy==5.1.2
+.test/blender/bin/python model/hardware.py
+.test/blender/bin/python model/optics.py
+```
+
+The fallback image in `public/notebook.webp` is a transparent capture of the daylight model with its simulator screen.

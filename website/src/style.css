@@ -42,7 +42,6 @@ header, footer {
   justify-content: space-between;
   height: 90px;
 }
-header { height: clamp(75px, 9.6vh, 90px); animation: arrive .75s var(--sweep) both }
 .wordmark { gap: 7px; font-size: 23px; letter-spacing: -.065em; font-weight: 670 }
 nav, footer { gap: 34px; font-size: 14px; font-weight: 510; letter-spacing: -.02em }
 nav a, footer a { transition: color .35s var(--sweep); gap: 6px }
@@ -51,40 +50,6 @@ nav a:hover, footer a:hover { color: #ad461b }
 nav .github { border-left: 1px solid #16130a27; padding-left: 30px }
 .github svg:last-child, .cta svg:last-child { transition: transform .38s var(--spring) }
 .github:hover svg:last-child, .cta:hover svg:last-child { transform: translate(2px,-2px) }
-.hero {
-  text-align: center;
-  padding: clamp(22px, 24vh - 170px, 80px) 18px clamp(40px, 18vh - 110px, 82px);
-}
-@keyframes arrive { from { opacity: 0; transform: translateY(13px) } }
-.hero > *, #playground { animation: arrive .85s var(--sweep) both }
-.hero h1 {
-  font-weight: 560;
-  font-size: clamp(96px,min(10.7vw,16vh),172px);
-  line-height: 1;
-  display: inline-block;
-  position: relative;
-  letter-spacing: -.075em;
-  padding-right: .08em;
-}
-.hero h1 span {
-  position: absolute;
-  top: 14%;
-  left: calc(100% + 7px);
-  letter-spacing: -.025em;
-  font: 500 clamp(12px,1vw,16px)/1.1 var(--mono);
-  color: #62615f;
-  border-radius: 99px;
-  padding: .36em .67em;
-  box-shadow: inset 0 0 0 1px #16151130;
-}
-.hero p {
-  color: #494947;
-  margin: 17px auto 28px;
-  font-size: clamp(20px,1.75vw,29px);
-  letter-spacing: -.042em;
-  line-height: 1.3;
-  animation-delay: .06s;
-}
 .cta {
   width: fit-content;
   border-radius: 99px;
@@ -101,11 +66,6 @@ nav .github { border-left: 1px solid #16130a27; padding-left: 30px }
 }
 .cta:hover { scale: 1.035; box-shadow: 0 8px 18px #15151620, inset 0 1px 1px #ffffff30 }
 .cta:active { scale: .98 }
-.hero .cta { margin: 0 auto; animation-delay: .12s }
-.hero .cta svg { margin: -2px 0 0 -2px }
-.hero small { display: block; color: #6c6c68; font-size: 13px; letter-spacing: -.01em; margin-top: 13px; animation-delay: .15s }
-.hero small b { font-weight: 500; margin: 0 4px }
-#playground { animation-delay: .16s; scroll-margin: 60px }
 h2, h3 { font-size: clamp(46px,5.7vw,92px); font-weight: 520; letter-spacing: -.073em; line-height: 1.01 }
 .small-label {
   font: 500 12px/1.5 var(--mono);
@@ -143,12 +103,6 @@ h2, h3 { font-size: clamp(46px,5.7vw,92px); font-weight: 520; letter-spacing: -.
 .terminal button:hover { color: #ff9870 }
 .terminal pre { font: 13px/2 var(--mono); padding: 34px 25px 45px; white-space: pre-wrap; overflow-wrap: anywhere }
 footer { height: 118px; border-top: 1px solid #15130e26 }
-@media (max-height: 800px) and (min-width: 761px) {
-  header { height: 75px }
-  .hero { padding-top: 22px; padding-bottom: 40px }
-  .hero h1 { font-size: min(10.4vw,126px) }
-  .hero p { margin: 13px auto 23px }
-}
 @media (max-width: 900px) {
   .install-inner { grid-template-columns: 1fr; gap: 48px }
 }
@@ -160,12 +114,6 @@ footer { height: 118px; border-top: 1px solid #15130e26 }
   nav a:first-child { display: none }
   nav .github { padding: 0; border: none; font-size: 0; gap: 0 }
   nav .github svg:last-child { display: none }
-  .hero { padding-block: 46px 49px }
-  .hero h1 { font-size: clamp(64px,18vw,100px) }
-  .hero h1 span { font-size: 10px; left: 100% }
-  .hero p { font-size: 20px; max-width: 305px; margin: 17px auto 24px; text-wrap: balance }
-  .hero .cta { min-height: 48px; font-size: 15px; padding-inline: 22px }
-  .hero small { font-size: 12px }
   footer .github { display: none }
   footer { height: 98px }
 }

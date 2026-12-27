@@ -139,7 +139,7 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
   }
 
   return (
-    <section id="playground" ref={stage} aria-label="Interactive Notchus simulation">
+    <section className="simulator" tabIndex={-1} ref={stage} aria-label="Interactive Notchus simulation">
       <div className="shell">
         <div className="bezel">
           <div className="desktop" style={{ '--brightness': 0.32 + light * 0.008 } as CSSProperties}>

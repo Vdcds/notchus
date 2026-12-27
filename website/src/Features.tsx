@@ -25,8 +25,8 @@ const chapters = [
     ),
     body: (
       <>
-        Home shows your current Space, active threads and open tasks. Start a focus timer and the dial
-        counts down. Play or pause your music right below it.
+        Notchus wraps around the camera, leaving the lens clear. Two slim wings open into Home, where your
+        current Space, active threads, tasks and focus timer share a single view.
       </>
     ),
     note: (
@@ -65,8 +65,8 @@ const chapters = [
     ),
     body: (
       <>
-        Get a heads-up when any tracked AI quota drops below 20% remaining. Check when it resets,
-        follow active threads and see when a run finishes or needs approval.
+        Get a heads-up when any tracked AI quota drops below 20% remaining. Check when it resets, follow
+        active threads and see when a run finishes or needs approval.
       </>
     ),
     note: <>Notchus reads T3 Code’s existing local caches and state in read-only mode.</>,
@@ -150,15 +150,18 @@ function Illustration({ mode }: { mode: (typeof chapters)[number]['mode'] }) {
   switch (mode) {
     case 'idle':
       return (
-        <div className="draft">
-          <div className="measure">
-            <span>179 pt</span>
+        <>
+          <canvas className="optics" />
+          <div className="draft">
+            <div className="measure">
+              <span>179 pt</span>
+            </div>
+            <div className="housing">
+              <span className="lens" />
+            </div>
+            <span className="height-label">32 pt</span>
           </div>
-          <div className="housing">
-            <span className="lens" />
-          </div>
-          <span className="height-label">32 pt</span>
-        </div>
+        </>
       )
     case 'media':
       return (

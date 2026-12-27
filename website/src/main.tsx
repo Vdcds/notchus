@@ -8,6 +8,7 @@ import {
   CopyIcon,
   GithubLogoIcon,
 } from '@phosphor-icons/react'
+import { Flight } from './Flight'
 import { Simulator } from './Simulator'
 import type { Mode } from './modes'
 import { Features } from './Features'
@@ -23,10 +24,10 @@ chmod +x scripts/build-app.sh
 ./scripts/build-app.sh
 open build/Notchus.app`
 
-function Wordmark() {
+function Wordmark({ light = false }: { light?: boolean }) {
   return (
     <a className="wordmark" href="#overview">
-      <img width="38" height="31" src="./mark.svg" alt="" />
+      <img width="38" height="31" src={light ? './logo.svg' : './mark.svg'} alt="" />
       Notchus
     </a>
   )
@@ -67,14 +68,16 @@ function Install() {
           </p>
           <h2>Get Notchus.</h2>
           <p>
-            Unzip the download and move Notchus to Applications. This build is ad-hoc signed and
-            hasn’t been notarized by Apple. macOS may block it.
+            Unzip the download and move Notchus to Applications. This build is ad-hoc signed and hasn’t been
+            notarized by Apple. macOS may block it.
           </p>
           <div className="release-links">
             <a className="cta" href={download}>
               <AppleLogoIcon weight="fill" size={21} /> Download v{version}
             </a>
-            <a href={repository + '/releases/tag/' + tag}>Release notes <ArrowUpRightIcon size={15} /></a>
+            <a href={repository + '/releases/tag/' + tag}>
+              Release notes <ArrowUpRightIcon size={15} />
+            </a>
           </div>
         </div>
         <div className="terminal">
@@ -100,33 +103,22 @@ function Install() {
 }
 
 function App() {
-  const [mode, setMode] = useState<Mode>('home')
+  const [mode, setMode] = useState<Mode>('media')
   return (
     <>
-      <header id="overview">
-        <Wordmark />
-        <nav aria-label="Main">
-          <a href="#playground">Playground</a>
-          <a href="#features">Features</a>
-          <a href="#install">Install</a>
-          <Github />
-        </nav>
-      </header>
-      <main>
-        <div className="hero">
-          <h1>
-            Notchus<span>v{version}</span>
-          </h1>
-          <p>A native command center for your MacBook notch.</p>
-          <a className="cta" href="#install">
-            <AppleLogoIcon size={22} weight="fill" />
-            Get Notchus
-          </a>
-          <small>
-            macOS 15+ <b>·</b> Apple Silicon
-          </small>
-        </div>
-        <Simulator mode={mode} setMode={setMode} />
+      <main id="overview">
+        <Flight version={version} download={download}>
+          <header>
+            <Wordmark light />
+            <nav aria-label="Main">
+              <a href="#playground">Playground</a>
+              <a href="#features">Features</a>
+              <a href="#install">Install</a>
+            </nav>
+            <Github />
+          </header>
+          <Simulator mode={mode} setMode={setMode} />
+        </Flight>
         <Features open={setMode} />
         <Install />
       </main>

@@ -1,0 +1,622 @@
+.flight {
+  --edge: 5.8%;
+  --frame: max(660px, 100svh);
+  position: relative;
+  height: calc(var(--frame) * 2.05);
+  background: #0b0b0c;
+  color: white;
+}
+.stage {
+  height: var(--frame);
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+#playground {
+  position: absolute;
+  bottom: 0;
+  height: var(--frame);
+  pointer-events: none;
+  outline: none;
+}
+.atmosphere,
+.atmosphere img,
+.intro,
+.stage canvas,
+.dissolve,
+.atmosphere::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.atmosphere {
+  background: #1656b0;
+}
+.atmosphere img {
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.09);
+  transition:
+    opacity 1s var(--sweep),
+    transform 2s var(--sweep);
+}
+.atmosphere .lit {
+  opacity: 1;
+  transform: scale(1);
+}
+.atmosphere::after {
+  content: '';
+  background:
+    linear-gradient(0deg, #06182f6b, transparent 17%), linear-gradient(108deg, #002e761f, transparent 80%);
+}
+[data-scene='1'] .atmosphere::after {
+  background: linear-gradient(95deg, #2c0f37a1, transparent 78%), linear-gradient(#17002e36, transparent);
+}
+.intro {
+  z-index: 2;
+  pointer-events: none;
+}
+.intro a,
+.intro button {
+  pointer-events: auto;
+}
+.flight header {
+  position: absolute;
+  inset: 0 var(--edge) auto;
+  width: auto;
+  max-width: none;
+  height: clamp(84px, 11vh, 126px);
+}
+.flight nav {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: clamp(26px, 3vw, 52px);
+}
+.flight nav a {
+  position: relative;
+  padding: 10px 0;
+}
+.flight nav a::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  transform: scaleX(0);
+  transition: transform 0.38s var(--sweep);
+  background: white;
+}
+.flight nav a:hover::after {
+  transform: scaleX(1);
+}
+.flight nav a:hover {
+  color: white;
+}
+.flight .wordmark {
+  font-weight: 600;
+  font-size: 25px;
+}
+.flight .github {
+  border-radius: 30px;
+  border: 1px solid #ffffff65;
+  padding: 10px 17px;
+  background: #ffffff0c;
+  font-size: 14px;
+  font-weight: 510;
+  transition: background 0.35s var(--sweep);
+}
+.flight .github:hover {
+  background: #ffffff26;
+}
+.hero {
+  position: absolute;
+  top: 48%;
+  left: var(--edge);
+  transform: translateY(-50%);
+  letter-spacing: -0.03em;
+}
+.hero h1 {
+  font-size: clamp(72px, min(9.38vw, 16.5vh), 205px);
+  font-weight: 540;
+  line-height: 1;
+  letter-spacing: -0.084em;
+  position: relative;
+  width: fit-content;
+  margin-left: -0.067em;
+}
+.hero h1 span {
+  overflow: hidden;
+  display: flex;
+  padding: 0 0.09em 0.065em 0;
+}
+.hero h1 i {
+  font-style: normal;
+}
+.hero sup {
+  position: absolute;
+  top: 15%;
+  left: calc(100% + 7px);
+  font: 500 clamp(11px, 0.97vw, 17px)/1 var(--mono);
+  letter-spacing: -0.03em;
+  border: 1px solid #ffffff73;
+  border-radius: 50px;
+  padding: 0.4em 0.66em;
+}
+.hero p {
+  margin: clamp(13px, 2vh, 22px) 0 clamp(27px, 4.1vh, 48px);
+  font-size: clamp(23px, 2.05vw, 41px);
+  font-weight: 420;
+  line-height: 1.22;
+  letter-spacing: -0.042em;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(24px, 2vw, 40px);
+}
+.hero .cta {
+  background: white;
+  color: #11161e;
+  box-shadow: 0 8px 22px #05152e19;
+  height: 55px;
+  font-size: 16px;
+  padding-inline: 24px 27px;
+  font-weight: 580;
+}
+.hero .cta svg {
+  margin-top: -3px;
+}
+.demo-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 16px;
+  font-weight: 550;
+  padding: 13px 0;
+}
+.demo-link svg {
+  transition: transform 0.44s var(--spring);
+}
+.demo-link:hover svg {
+  transform: translate(3px, 3px);
+}
+.hero small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.004em;
+  margin-top: 16px;
+  font-weight: 460;
+  text-shadow: 0 1px 4px #00285336;
+}
+.hero small b {
+  margin: 0 5px;
+  font-weight: 450;
+}
+.base-controls {
+  position: absolute;
+  inset: auto var(--edge) clamp(27px, 5.3vh, 64px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.016em;
+  text-shadow: 0 1px 6px #00103435;
+}
+.explore,
+.lighting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.explore svg {
+  animation: drift 2s infinite cubic-bezier(0.4, 0, 0.3, 1);
+}
+@keyframes drift {
+  50% {
+    transform: translateY(5px);
+  }
+}
+.lighting {
+  gap: 8px;
+}
+.lighting span {
+  margin-right: 10px;
+}
+.lighting button {
+  padding: 3px;
+  border-radius: 50%;
+  transition:
+    transform 0.4s var(--spring),
+    box-shadow 0.4s var(--sweep);
+}
+.lighting button img {
+  display: block;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #ffffff6e;
+}
+.lighting button:hover {
+  transform: translateY(-3px);
+}
+.lighting button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.6px white;
+}
+.stage canvas,
+.poster,
+.dissolve {
+  pointer-events: none;
+}
+.stage canvas {
+  visibility: hidden;
+}
+.stage.rendered canvas {
+  visibility: visible;
+}
+.poster,
+.handle {
+  position: absolute;
+  left: 44%;
+  top: 14%;
+  width: 55%;
+  height: 72%;
+}
+.poster {
+  background: center / contain no-repeat url('/notebook.webp');
+}
+.handle {
+  cursor: grab;
+  touch-action: pan-y;
+  z-index: 1;
+}
+.handle:active {
+  cursor: grabbing;
+}
+.stage.rendered .poster,
+.stage.flat .handle {
+  display: none;
+}
+.stage .simulator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(91vw, 1680px);
+  transform-origin: 0 0;
+  visibility: hidden;
+  margin: 0;
+}
+.rendered .simulator {
+  visibility: visible;
+}
+.rendered .shell,
+.rendered .bezel {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.stage .desktop {
+  border-radius: 2cqw;
+  height: 63.05cqw;
+  background: black;
+}
+.stage .wallpaper {
+  background-image: url('/solar.webp');
+  background-size: cover;
+}
+.stage[data-scene='1'] .wallpaper {
+  background-image: url('/dusk.webp');
+}
+.stage[data-scene='2'] .wallpaper {
+  background-image: url('/aurora.webp');
+}
+.stage .menu-bar {
+  background-color: #35100920;
+}
+.stage .annotation {
+  display: none;
+}
+.stage .modes {
+  top: min(40svh, 415px);
+  bottom: auto;
+  background: #1b141b99;
+}
+.stage .simulator::after {
+  display: none;
+}
+.play-heading {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 5%;
+  width: 89%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  opacity: 0;
+}
+.play-heading h2 {
+  font-size: clamp(36px, 4.4vw, 78px);
+}
+.play-heading p {
+  color: #bababb;
+  font-size: clamp(15px, 1.3vw, 20px);
+  letter-spacing: -0.02em;
+}
+.dissolve {
+  background: linear-gradient(transparent 72%, #0b0b0c 100%);
+  opacity: 0;
+}
+.stage.flat.ready .simulator {
+  visibility: visible;
+  top: 19.5%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 1100px) {
+  .hero .cta {
+    font-size: 14px;
+    padding: 0 19px;
+    min-height: 49px;
+    height: 49px;
+  }
+  .actions {
+    gap: 18px;
+  }
+  .demo-link {
+    font-size: 14px;
+  }
+  .hero small {
+    font-size: 12px;
+  }
+  .stage .modes {
+    top: max(235px, 37svh);
+  }
+}
+@media (max-width: 800px), (max-aspect-ratio: 20/21) {
+  .flight {
+    --frame: max(650px, 100svh);
+    --edge: 5.4%;
+  }
+  .flight header {
+    height: 74px;
+  }
+  .flight nav {
+    position: static;
+    transform: none;
+    margin-left: auto;
+    margin-right: 22px;
+    gap: 18px;
+  }
+  .flight nav a:first-child {
+    display: none;
+  }
+  .flight .github {
+    font-size: 0;
+    gap: 0;
+    padding: 8px;
+  }
+  .flight .github svg:last-child {
+    display: none;
+  }
+  .flight .wordmark {
+    font-size: 21px;
+    gap: 5px;
+  }
+
+  .hero {
+    transform: translate(-50%, -50%);
+    top: 26%;
+    left: 50%;
+    text-align: center;
+    width: 100%;
+  }
+  .hero h1 {
+    margin: auto;
+    font-size: clamp(62px, min(18.8vw, 10.1svh), 128px);
+  }
+  .hero sup {
+    font-size: 10px;
+    left: 100%;
+  }
+  .hero p {
+    font-size: clamp(18px, 4.9vw, 26px);
+    margin: 1.3svh auto 2.6svh;
+  }
+  .actions {
+    justify-content: center;
+    gap: 21px;
+  }
+  .hero .cta {
+    min-height: 45px;
+    height: 45px;
+    font-size: 14px;
+  }
+  .hero small {
+    margin-top: 11px;
+  }
+  .poster,
+  .handle {
+    top: 46%;
+    left: 2%;
+    width: 96%;
+    height: 44%;
+  }
+  .atmosphere img {
+    object-position: 36% 50%;
+  }
+  .base-controls {
+    font-size: 12px;
+    bottom: 3.5%;
+  }
+  .lighting {
+    gap: 5px;
+  }
+  .lighting span {
+    display: none;
+  }
+  .lighting button img {
+    width: 31px;
+    height: 31px;
+  }
+  .explore {
+    gap: 6px;
+  }
+  .play-heading {
+    flex-direction: column;
+    top: 5%;
+    align-items: center;
+    gap: 12px;
+  }
+  .stage .modes {
+    top: 40svh;
+  }
+  .stage:not(.ready) .instrument {
+    width: 48cqw;
+  }
+  .stage:not(.ready) .menu-bar {
+    display: none;
+  }
+  .stage.ready .instrument {
+    animation: unfold 0.55s var(--spring);
+  }
+  @keyframes unfold {
+    from {
+      transform: translateX(-50%) scale(0.62);
+      transform-origin: top;
+    }
+  }
+}
+@media (max-width: 420px) {
+  .hero sup {
+    font-size: 9px;
+  }
+  .flight nav {
+    gap: 12px;
+    margin-right: 13px;
+    font-size: 12px;
+  }
+  .actions {
+    gap: 14px;
+  }
+  .hero .cta {
+    padding: 0 15px;
+    gap: 6px;
+  }
+}
+
+.stage.ready .desktop {
+  height: max(460px, 78svh);
+}
+.stage.ready .simulator {
+  border-radius: 2cqw;
+  box-shadow:
+    0 0 0 clamp(7px, 1.16vw, 21px) black,
+    0 0 0 clamp(8px, 1.3vw, 24px) #555;
+}
+.stage.ready canvas {
+  visibility: hidden;
+}
+[data-scene='0'] .atmosphere::after {
+  background:
+    linear-gradient(0deg, #06182f7d, transparent 17%),
+    radial-gradient(ellipse at 8% 60%, #00429764, transparent 46%);
+}
+.stage:not(.ready) .desktop::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, #ffffff13, transparent 36%, transparent 67%, #ffffff08);
+}
+
+/* The no-WebGL and reduced-motion route uses ordinary document scrolling. */
+.stage.flat {
+  position: relative;
+  height: 100%;
+}
+.stage.flat .atmosphere,
+.stage.flat .intro {
+  height: var(--frame);
+}
+.stage.flat .play-heading {
+  top: calc(1.1 * var(--frame));
+  opacity: 1;
+}
+.stage.flat.ready .simulator {
+  top: calc(1.245 * var(--frame));
+}
+.stage.flat .poster {
+  top: calc(0.14 * var(--frame));
+  left: 40%;
+  width: 55%;
+  height: calc(0.72 * var(--frame));
+}
+.stage.flat .shell,
+.stage.flat .bezel {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.stage.flat .dissolve {
+  height: var(--frame);
+  bottom: 0;
+  top: auto;
+  opacity: 1;
+}
+@media (max-width: 800px), (max-aspect-ratio: 20/21) {
+  .stage.flat .poster {
+    top: calc(0.46 * var(--frame));
+    left: 5%;
+    width: 90%;
+    height: calc(0.42 * var(--frame));
+  }
+}
+@media (max-height: 700px) {
+  .stage .modes {
+    top: 255px;
+  }
+}
+.stage .simulator:focus {
+  outline: none;
+}
+/* At rest, keyboard focus and native scrollIntoView target ordinary page coordinates. */
+.stage.docked:not(.flat) {
+  position: absolute;
+  top: auto;
+  inset-inline: 0;
+  bottom: 0;
+}
+@media (max-height: 700px) and (max-width: 800px) {
+  .hero {
+    top: 28%;
+  }
+  .hero small {
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage:not(.flat) .poster {
+    animation: load-poster 0.35s 0.58s backwards;
+  }
+  @keyframes load-poster {
+    from {
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+  .rendered canvas,
+  .rendered .simulator {
+    animation: appear 0.42s var(--sweep);
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}
