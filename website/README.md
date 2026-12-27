@@ -9,9 +9,15 @@ npm run dev
 
 Run `npm run build` to type-check the site and produce `dist/`. Run `npm run preview` to serve that build locally. The output uses relative URLs and can be deployed at the root of a static host or in a subdirectory.
 
-## Buy Me a Coffee
+## Domain, Analytics, and Sitemap
 
-Set `VITE_COFFEE_URL` to the creator’s full public Buy Me a Coffee profile URL before building. The header and footer hide the support links when this variable is unset.
+The production site is configured for `https://notchus.site` (with `www.notchus.site` redirecting to the apex domain on Vercel). Vercel Web Analytics is integrated via `@vercel/analytics/react`, and `public/sitemap.xml` and `public/robots.txt` publish the sitemap for search indexing.
+
+## GitHub Sponsors
+
+The heart in the header and the footer button open a support panel. Visitors can always star the repository. On Vercel, opening the panel checks the public GitHub Sponsors listing for Vdcds through `api/sponsors.ts`. GitHub redirects unpublished listings, so the endpoint checks without following redirects. Vercel can cache a result for ten minutes. The sponsorship link appears automatically when the listing returns HTTP 200. No GitHub token is required.
+
+A static host without the endpoint shows only the repository link. Use a Vercel deployment to test the live check.
 
 ## Playground
 

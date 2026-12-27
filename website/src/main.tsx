@@ -1,13 +1,16 @@
 import { createRoot } from 'react-dom/client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import {
   AppleLogoIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,
   CheckIcon,
-  CoffeeIcon,
   CopyIcon,
   GithubLogoIcon,
+  HeartIcon,
+  StarIcon,
+  XIcon,
 } from '@phosphor-icons/react'
 import { Flight } from './Flight'
 import { Simulator } from './Simulator'
@@ -44,20 +47,12 @@ function Github() {
   )
 }
 
-function CoffeeLink() {
-  const url = import.meta.env.VITE_COFFEE_URL
-  if (!url) return null
+function SupportButton({ open }: { open: () => void }) {
   return (
-    <a
-      className="coffee"
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Buy me a coffee"
-    >
-      <CoffeeIcon size={21} weight="fill" />
-      <span>Buy me a coffee</span>
-    </a>
+    <button className="support" aria-haspopup="dialog" aria-label="Support Notchus" onClick={open}>
+      <HeartIcon size={19} weight="fill" />
+      <span>Support Notchus</span>
+    </button>
   )
 }
 
@@ -122,6 +117,21 @@ function Install() {
 
 function App() {
   const [mode, setMode] = useState<Mode>('media')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [sponsorUrl, setSponsorUrl] = useState<string | null>(null)
+
+  async function openSupport() {
+    dialog.current?.showModal()
+    try {
+      const response = await fetch('./api/sponsors', { signal: AbortSignal.timeout(5000) })
+      const data = response.ok ? await response.json() : null
+      setSponsorUrl(data?.url ?? null)
+    } catch {
+      // Static mirrors and offline visits still offer the repository link.
+      setSponsorUrl(null)
+    }
+  }
+
   return (
     <>
       <main id="overview">
@@ -134,7 +144,7 @@ function App() {
               <a href="#install">Install</a>
             </nav>
             <div className="top-actions">
-              <CoffeeLink />
+              <SupportButton open={openSupport} />
               <Github />
               <a className="get-app" href={download}>
                 <AppleLogoIcon size={17} weight="fill" />
@@ -154,9 +164,39 @@ function App() {
         </a>
         <div className="footer-links">
           <Github />
-          <CoffeeLink />
+          <SupportButton open={openSupport} />
         </div>
       </footer>
+      <dialog
+        className="support-panel"
+        ref={dialog}
+        aria-labelledby="support-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialog.current?.close()
+        }}
+      >
+        <div>
+          <button aria-label="Close" onClick={() => dialog.current?.close()}>
+            <XIcon size={18} weight="bold" />
+          </button>
+          <HeartIcon size={36} weight="fill" />
+          <h2 id="support-title">Support Notchus</h2>
+          <p>
+            {sponsorUrl
+              ? 'Sponsor development or give Notchus a star to help other Mac users find it.'
+              : 'Enjoying Notchus? A star on GitHub helps other Mac users discover it.'}
+          </p>
+          {sponsorUrl && (
+            <a className="sponsor" href={sponsorUrl} target="_blank" rel="noopener noreferrer">
+              <HeartIcon size={18} weight="fill" /> Sponsor on GitHub
+            </a>
+          )}
+          <a href={repository} target="_blank" rel="noopener noreferrer">
+            <StarIcon size={18} weight="bold" /> Star on GitHub
+          </a>
+        </div>
+      </dialog>
+      <Analytics />
     </>
   )
 }
