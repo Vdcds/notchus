@@ -5,6 +5,7 @@ import {
   ArrowUpIcon,
   ArrowUpRightIcon,
   CheckIcon,
+  CoffeeIcon,
   CopyIcon,
   GithubLogoIcon,
 } from '@phosphor-icons/react'
@@ -39,6 +40,23 @@ function Github() {
       <GithubLogoIcon weight="fill" size={20} />
       GitHub
       <ArrowUpRightIcon size={14} weight="bold" />
+    </a>
+  )
+}
+
+function CoffeeLink() {
+  const url = import.meta.env.VITE_COFFEE_URL
+  if (!url) return null
+  return (
+    <a
+      className="coffee"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Buy me a coffee"
+    >
+      <CoffeeIcon size={21} weight="fill" />
+      <span>Buy me a coffee</span>
     </a>
   )
 }
@@ -116,6 +134,7 @@ function App() {
               <a href="#install">Install</a>
             </nav>
             <div className="top-actions">
+              <CoffeeLink />
               <Github />
               <a className="get-app" href={download}>
                 <AppleLogoIcon size={17} weight="fill" />
@@ -130,10 +149,13 @@ function App() {
       </main>
       <footer>
         <Wordmark />
-        <a href="#overview">
+        <a className="to-top" href="#overview" aria-label="Back to top">
           Back to top <ArrowUpIcon />
         </a>
-        <Github />
+        <div className="footer-links">
+          <Github />
+          <CoffeeLink />
+        </div>
       </footer>
     </>
   )

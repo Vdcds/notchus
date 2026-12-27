@@ -9,6 +9,10 @@ npm run dev
 
 Run `npm run build` to type-check the site and produce `dist/`. Run `npm run preview` to serve that build locally. The output uses relative URLs and can be deployed at the root of a static host or in a subdirectory.
 
+## Buy Me a Coffee
+
+Set `VITE_COFFEE_URL` to the creator’s full public Buy Me a Coffee profile URL before building. The header and footer hide the support links when this variable is unset.
+
 ## Playground
 
 Home opens with playback, active threads and tasks. Open All tools to try the focus timer or mark a task complete. Select a mode in the wallpaper dock or use the notch toolbar. Select Idle and hover over the wings to preview Home. Clicking inside keeps it open. On a touch screen, tap the wings to open Home.

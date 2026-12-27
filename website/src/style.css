@@ -103,6 +103,60 @@ h2, h3 { font-size: clamp(46px,5.7vw,92px); font-weight: 520; letter-spacing: -.
 .terminal button:hover { color: #ff9870 }
 .terminal pre { font: 13px/2 var(--mono); padding: 34px 25px 45px; white-space: pre-wrap; overflow-wrap: anywhere }
 footer { height: 118px; border-top: 1px solid #15130e26 }
+.footer-links, .coffee { display: flex; align-items: center; gap: 24px }
+.coffee {
+  position: relative;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: #ffdd45;
+  color: #16130a;
+  padding: 11px 18px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 580;
+  letter-spacing: -.025em;
+}
+.coffee svg { transition: transform .42s var(--spring) }
+.coffee:is(:hover,:focus-visible) svg { transform: rotate(-12deg) translateY(-2px) }
+.top-actions .coffee {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: #ffffff10;
+  color: #ffdd45;
+  box-shadow: inset 0 0 0 1px #ffffff30;
+  margin-right: -8px;
+}
+.top-actions .coffee span {
+  position: absolute;
+  top: calc(100% + 9px);
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #ffdd45;
+  color: #16130a;
+  font-size: 13px;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition: opacity .2s, transform .25s var(--sweep);
+  pointer-events: none;
+}
+.top-actions .coffee:is(:hover,:focus-visible) span { opacity: 1; transform: none }
+@media (max-width: 980px) and (min-width: 801px) {
+  .flight header .coffee + .github { display: none }
+}
+@media (max-width: 430px) {
+  .top-actions .coffee { display: none }
+}
+@media (max-width: 540px) {
+  footer:has(.coffee) { gap: 8px }
+  footer:has(.coffee) .to-top { order: 1; font-size: 0; gap: 0; padding: 9px }
+  .to-top svg { width: 16px; height: 16px }
+  footer .coffee { padding: 10px 12px; font-size: 13px; gap: 5px }
+}
+@media (max-width: 360px) {
+  footer:has(.coffee) .wordmark img { display: none }
+}
 @media (max-width: 900px) {
   .install-inner { grid-template-columns: 1fr; gap: 48px }
 }
@@ -115,6 +169,7 @@ footer { height: 118px; border-top: 1px solid #15130e26 }
   nav .github { padding: 0; border: none; font-size: 0; gap: 0 }
   nav .github svg:last-child { display: none }
   footer .github { display: none }
+  .footer-links:not(:has(.coffee)) { display: none }
   footer { height: 98px }
 }
 @media (prefers-reduced-motion: reduce) {
