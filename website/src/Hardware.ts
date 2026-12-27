@@ -1,4 +1,4 @@
-import { mountOptics } from './Optics'
+import { makeStory } from './Macro'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -46,19 +46,24 @@ function texture(grille: boolean) {
 
 export async function mountHardware(
   host: HTMLElement,
-  progress: { value: number },
+  progress: { value: number; story: number },
   context: WebGL2RenderingContext,
 ) {
   const canvas = host.querySelector('canvas')!
   const screen = host.querySelector<HTMLElement>('.simulator')!
   const handle = host.querySelector<HTMLElement>('.handle')!
-  const model = (await new GLTFLoader().loadAsync('./notebook.glb')).scene
+  const inspect = host.querySelector<HTMLElement>('.inspect')!
+  const [{ scene: model }, story] = await Promise.all([
+    new GLTFLoader().loadAsync('./notebook.glb'),
+    makeStory(),
+  ])
   const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true })
   const camera = new THREE.PerspectiveCamera(27, 1, 1, 400)
   const scene = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   const env = pmrem.fromScene(room, 0.035)
+  story.scene.environment = env.texture
   scene.environment = env.texture
   scene.environmentIntensity = 0.75
   room.dispose()
@@ -130,7 +135,7 @@ export async function mountHardware(
   rim.position.set(4, 1, -6)
   scene.add(key, rim)
 
-  const movement = { x: 0, y: 0, open: performance.now() > 1500 ? 1 : 0, swing: 0 }
+  const movement = { x: 0, y: 0, swing: 0, focus: 0 }
   const pixels = new THREE.Matrix4()
   const clipToCSS = new THREE.Matrix4()
   const matrix = new THREE.Matrix4()
@@ -143,13 +148,14 @@ export async function mountHardware(
     drag = 0,
     lastTime = 0
   let compact = false
+  let lastStory = -1
   const offset = new THREE.Vector3()
   const lidPoint = new THREE.Vector3()
 
   function resize() {
     width = host.clientWidth
     height = host.clientHeight
-    compact = width <= 800 || height > width * 1.05
+    compact = (width <= 800 && width <= height * 1.2) || height >= width * 1.05
     screenWidth = screen.offsetWidth
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65, 2100 / width))
     renderer.setSize(width, height, false)
@@ -179,6 +185,10 @@ export async function mountHardware(
   }
 
   function draw() {
+    if (progress.story < 2.94) {
+      story.draw(renderer, progress.story, width, height, compact, movement)
+      return
+    }
     const t = progress.value
     const lighting = host.dataset.scene
     screenGlow.value.set(lighting === '1' ? 0xff9c61 : lighting === '2' ? 0x19e2b5 : 0xff5b21)
@@ -188,15 +198,16 @@ export async function mountHardware(
     const turn = smooth(t, 0, 0.79)
     const p = 1 - turn
     const bob = Math.sin(performance.now() * 0.00105)
-    const entry = 1 - movement.open
+    const entry = 1 - smooth(progress.story, 2.94, 3.47)
     const modelWidth = compact
       ? Math.min(width * 0.66, height * 0.404)
       : Math.min(width * 0.428, height * 0.716)
     const focal = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
-    const distance = mix((focal * 32) / modelWidth, (focal * 31.08) / screenWidth + 0.273, zoom)
+    const distance =
+      mix((focal * 32) / modelWidth, (focal * 31.08) / screenWidth + 0.273, zoom) * (1 - entry * 0.45)
     const centerX = mix(compact ? width * 0.514 : width * 0.68, width * 0.5, turn)
     const centerY = mix(
-      height * (compact ? 0.675 : 0.483) + (bob * 5 + entry * 32) * p,
+      height * (compact ? 0.675 : 0.483) + (bob * 5 + entry * height * 0.44) * p,
       height * 0.195,
       zoom,
     )
@@ -206,8 +217,8 @@ export async function mountHardware(
     camera.updateMatrixWorld()
     pivot.rotation.set(
       (0.23 + movement.y * 0.055) * p,
-      (-0.53 + movement.x * 0.068 + movement.swing - entry * 0.12) * p,
-      (-0.065 - movement.x * 0.028 + entry * 0.06 + bob * 0.006) * p,
+      (-0.53 + movement.x * 0.068 + movement.swing - entry * 0.68) * p,
+      (-0.065 - movement.x * 0.028 + entry * 0.32 + bob * 0.006) * p,
       'ZXY',
     )
     lid.rotation.x = (-0.31 + entry * 0.65) * p
@@ -233,7 +244,8 @@ export async function mountHardware(
 
   function tick(time: number) {
     if (!visible || (progress.value === 1 && lastTime === -1)) return
-    if (progress.value === 0 && !drag && time - lastTime < 1 / 35) return
+    if (progress.story === lastStory && progress.value === 0 && !drag && time - lastTime < 1 / 35) return
+    lastStory = progress.story
     lastTime = progress.value === 1 ? -1 : time
     draw()
   }
@@ -273,21 +285,31 @@ export async function mountHardware(
     gsap.to(movement, { swing: 0, duration: 1.05, ease: 'elastic.out(1,.55)', overwrite: 'auto' })
     if (click) location.hash = 'playground'
   }
+  const focusLens = (event: PointerEvent) => {
+    gsap.to(movement, {
+      focus: event.type === 'pointerenter' ? 1 : 0,
+      duration: 0.55,
+      overwrite: 'auto',
+      ease: 'power2.out',
+    })
+  }
+  inspect.addEventListener('pointerenter', focusLens)
+  inspect.addEventListener('pointerleave', focusLens)
   host.addEventListener('pointermove', move)
   handle.addEventListener('pointerdown', down)
   handle.addEventListener('pointerup', up)
   handle.addEventListener('pointercancel', up)
   resize()
-  const stopOptics = mountOptics(renderer, env.texture, progress)
-  gsap.to(movement, { open: 1, duration: 1.65, ease: 'power3.out' })
   host.classList.add('rendered')
   return () => {
     host.classList.remove('rendered')
     gsap.killTweensOf(movement)
     gsap.ticker.remove(tick)
-    stopOptics()
+    story.dispose()
     observer.disconnect()
     size.disconnect()
+    inspect.removeEventListener('pointerenter', focusLens)
+    inspect.removeEventListener('pointerleave', focusLens)
     host.removeEventListener('pointermove', move)
     handle.removeEventListener('pointerdown', down)
     handle.removeEventListener('pointerup', up)

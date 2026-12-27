@@ -157,6 +157,3 @@
   .chapters .small-label { margin-bottom: 18px }
   .simulator::after { height: 25px }
 }
-.optics { position:absolute; width:100%; opacity:0; transition:opacity .4s var(--sweep) }
-.optics.developed { opacity:1 }
-.optics.developed + .draft { opacity:0 }

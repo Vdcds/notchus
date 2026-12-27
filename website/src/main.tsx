@@ -115,7 +115,13 @@ function App() {
               <a href="#features">Features</a>
               <a href="#install">Install</a>
             </nav>
-            <Github />
+            <div className="top-actions">
+              <Github />
+              <a className="get-app" href={download}>
+                <AppleLogoIcon size={17} weight="fill" />
+                Download<span> for Mac</span>
+              </a>
+            </div>
           </header>
           <Simulator mode={mode} setMode={setMode} />
         </Flight>

@@ -1,8 +1,8 @@
 .flight {
   --edge: 5.8%;
-  --frame: max(660px, 100svh);
+  --frame: max(360px, 100svh);
+  --play: max(660px, 100svh);
   position: relative;
-  height: calc(var(--frame) * 2.05);
   background: #0b0b0c;
   color: white;
 }
@@ -16,7 +16,7 @@
 #playground {
   position: absolute;
   bottom: 0;
-  height: var(--frame);
+  height: var(--play);
   pointer-events: none;
   outline: none;
 }
@@ -378,9 +378,9 @@
     top: max(235px, 37svh);
   }
 }
-@media (max-width: 800px), (max-aspect-ratio: 20/21) {
+@media (max-aspect-ratio: 20/21), (max-width: 800px) and (max-aspect-ratio: 6/5) {
   .flight {
-    --frame: max(650px, 100svh);
+    --frame: max(540px, 100svh);
     --edge: 5.4%;
   }
   .flight header {
@@ -569,7 +569,7 @@
   top: auto;
   opacity: 1;
 }
-@media (max-width: 800px), (max-aspect-ratio: 20/21) {
+@media (max-aspect-ratio: 20/21), (max-width: 800px) and (max-aspect-ratio: 6/5) {
   .stage.flat .poster {
     top: calc(0.46 * var(--frame));
     left: 5%;
@@ -587,12 +587,13 @@
 }
 /* At rest, keyboard focus and native scrollIntoView target ordinary page coordinates. */
 .stage.docked:not(.flat) {
+  height: var(--play);
   position: absolute;
   top: auto;
   inset-inline: 0;
   bottom: 0;
 }
-@media (max-height: 700px) and (max-width: 800px) {
+@media (max-height: 700px) and (max-width: 800px) and (max-aspect-ratio: 6/5) {
   .hero {
     top: 28%;
   }

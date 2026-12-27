@@ -151,7 +151,6 @@ function Illustration({ mode }: { mode: (typeof chapters)[number]['mode'] }) {
     case 'idle':
       return (
         <>
-          <canvas className="optics" />
           <div className="draft">
             <div className="measure">
               <span>179 pt</span>

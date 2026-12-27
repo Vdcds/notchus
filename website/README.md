@@ -17,11 +17,13 @@ While the simulator is in view, Control–Option–N toggles Home and Control–
 
 ## Assets
 
-Geist and Caveat are bundled from Fontsource. Their licenses are in `public/licenses/`. See [ARTWORK.md](./ARTWORK.md) for the original image prompts.
+Geist, Instrument Serif and Caveat are bundled from Fontsource. Their licenses are in `public/licenses/`. See [ARTWORK.md](./ARTWORK.md) for the original image prompts.
 
 ## Motion and 3D
 
-Drag the laptop to rotate it. Scroll or use Try it live to bring the screen forward. The sky selector changes the lighting and wallpaper. GSAP ScrollTrigger controls the camera and chapter transitions. Three.js renders the hardware, with the actual React simulator projected over the display. The camera detail is an illustrative assembly. Both scenes share one WebGL context. Reduced motion and browsers without WebGL use a still render with a separate interactive playground.
+Scroll or use the chapter links to move from the idle notch to the optical assembly, the two live wings and the full laptop. Click the lens to look inside. Drag the laptop to rotate it. The sky selector changes the lighting and wallpaper. Try it live jumps to the interactive playground.
+
+GSAP ScrollTrigger moves through two Three.js scenes on a shared WebGL context. The macro scene uses an illustrative Blender camera assembly, a procedural bezel, a moving wallpaper shader and 3D playback and quota indicators. The laptop scene projects the React simulator onto the display. With reduced motion or no WebGL, still renders of each chapter appear in the same order with ordinary scrolling. The playground remains interactive.
 
 The production GLBs are checked in. The optional Blender build uses Python 3.13 and the Blender Python module. From the website directory, regenerate the models with the following commands.
 

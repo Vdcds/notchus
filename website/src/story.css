@@ -1,0 +1,579 @@
+.flight {
+  background: #070709;
+}
+.cue {
+  position: absolute;
+  pointer-events: none;
+}
+.flight header {
+  z-index: 5;
+}
+.top-actions,
+.get-app {
+  display: flex;
+  align-items: center;
+}
+.top-actions {
+  gap: 23px;
+}
+.flight header .github {
+  padding: 9px 0;
+  border: none;
+  background: none;
+}
+.get-app {
+  color: #121213;
+  background: white;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  font-weight: 550;
+  padding: 11px 18px;
+  border-radius: 100px;
+  transition: scale 0.3s var(--spring);
+  white-space: pre;
+}
+.get-app svg {
+  margin-right: 6px;
+}
+.get-app:hover {
+  scale: 1.045;
+}
+.story {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.beat {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--frame) * 0.213);
+}
+.beat h2 {
+  font-size: min(8.2vw, 13.8svh);
+  font-weight: 470;
+  letter-spacing: -0.068em;
+  line-height: 1.06;
+}
+.beat h2 em {
+  font:
+    italic 400 1.13em/0.8 'Instrument Serif',
+    serif;
+  letter-spacing: -0.045em;
+  padding-right: 0.05em;
+}
+.beat p {
+  font-size: clamp(17px, min(1.48vw, 2.5svh), 30px);
+  line-height: 1.42;
+  letter-spacing: -0.029em;
+  color: #c3c3c9;
+  text-wrap: balance;
+  max-width: 33em;
+  margin: calc(var(--frame) * 0.027) auto 0;
+}
+.dimensions {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: 76%;
+  gap: 18px;
+  color: #fff;
+  font: 500 12px var(--mono);
+  letter-spacing: 0.12em;
+  width: min(45vw, 76svh);
+  text-shadow: 0 1px 4px #0004;
+}
+.dimensions span {
+  height: 1px;
+  flex: 1;
+  background: #fff9;
+  position: relative;
+}
+.dimensions span:before {
+  content: '';
+  width: 1px;
+  height: 11px;
+  position: absolute;
+  background: #fffd;
+  top: -5px;
+  left: 0;
+}
+.dimensions span:last-child:before {
+  left: auto;
+  right: 0;
+}
+.glass-shot {
+  text-align: left;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 0 0 8%;
+}
+.glass-shot h2,
+.wing-shot h2 {
+  font-size: min(7.4vw, 12svh);
+}
+.glass-shot p {
+  max-width: min(35vw, 24em);
+  margin: 1em 0 0;
+  text-wrap: pretty;
+}
+.wing-shot {
+  padding-top: calc(var(--frame) * 0.18);
+}
+.wing-shot p {
+  max-width: 32em;
+  width: 80%;
+}
+.transport,
+.counter,
+.ticks,
+.arrows,
+.arrows a,
+.continue {
+  display: flex;
+  align-items: center;
+}
+.transport {
+  position: absolute;
+  inset: auto var(--edge) 4.6%;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 490;
+  letter-spacing: -0.02em;
+}
+.transport a {
+  pointer-events: auto;
+}
+.counter {
+  gap: 11px;
+}
+.counter span {
+  font: 12px var(--mono);
+}
+.counter span + b {
+  font-weight: 490;
+  margin-left: 13px;
+}
+.ticks {
+  gap: 4px;
+}
+.ticks a {
+  padding: 18px 0;
+}
+.ticks a:after {
+  display: block;
+  content: '';
+  width: 22px;
+  height: 2px;
+  background: #ffffff54;
+  transition: background 0.35s;
+}
+.ticks a[aria-current]:after,
+.ticks a:hover:after {
+  background: white;
+}
+.arrows {
+  gap: 8px;
+}
+.arrows a {
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  transition:
+    background 0.3s,
+    color 0.3s;
+}
+.arrows a[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.arrows a:hover {
+  background: white;
+  color: #111;
+}
+.continue {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 8px;
+  padding: 12px;
+}
+.continue svg {
+  animation: beckon 2.2s infinite;
+}
+@keyframes beckon {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(4px);
+  }
+}
+.telling .poster,
+.telling .handle {
+  display: none;
+}
+.stage.telling .simulator {
+  visibility: hidden;
+}
+.stage.telling:before,
+.flat .beat {
+  background: center/100% 100% no-repeat url('/cutout.webp');
+}
+.stage.telling:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.stage.flat .story {
+  height: calc(var(--frame) * 3);
+}
+.flat .beat {
+  height: var(--frame);
+}
+.flat .glass-shot {
+  top: var(--frame);
+  background-image: url('/lens.webp');
+}
+.flat .wing-shot {
+  top: calc(var(--frame) * 2);
+  background-image: url('/wings.webp');
+}
+.flat .transport {
+  display: none;
+}
+.flight:has(.flat) {
+  --frame: var(--play);
+  height: calc(var(--frame) * 5.05) !important;
+}
+.flight .flat .atmosphere,
+.flight .flat .intro,
+.flight .flat .poster,
+.flight .flat .play-heading,
+.flight .flat.ready .simulator {
+  margin-top: calc(3 * var(--frame));
+}
+.flat ~ #lens {
+  top: var(--frame) !important;
+}
+.flat ~ #wings {
+  top: calc(2 * var(--frame)) !important;
+}
+.flat ~ #notchus {
+  top: calc(3 * var(--frame)) !important;
+}
+@media (max-width: 1080px) {
+  .get-app span {
+    display: none;
+  }
+  .top-actions {
+    gap: 15px;
+  }
+  .flight nav {
+    gap: 22px;
+  }
+}
+@media (max-aspect-ratio: 20/21), (max-width: 800px) and (max-aspect-ratio: 6/5) {
+  .flight nav a {
+    display: none;
+  }
+  .flight nav a:first-child {
+    display: block;
+  }
+  .flight header .github {
+    display: none;
+  }
+  .get-app {
+    font-size: 13px;
+    padding: 9px 14px;
+  }
+  .beat,
+  .glass-shot {
+    padding: calc(var(--frame) * 0.164) 5% 0;
+    align-items: center;
+    text-align: center;
+    justify-content: flex-start;
+  }
+  .beat h2 {
+    font-size: min(13.4vw, 9.2svh);
+    max-width: 7.2em;
+    text-wrap: balance;
+  }
+  .beat p {
+    font-size: clamp(16px, 4vw, 22px);
+    max-width: 25em;
+    width: 100%;
+    margin-top: 2.7svh;
+  }
+  .glass-shot h2,
+  .wing-shot h2 {
+    font-size: min(11.3vw, 8.4svh);
+    max-width: 10em;
+  }
+  .glass-shot h2 br {
+    display: none;
+  }
+  .glass-shot p,
+  .wing-shot p {
+    font-size: clamp(15px, 3.9vw, 20px);
+    margin-top: 1em;
+  }
+  .dimensions {
+    width: 80%;
+    font-size: 11px;
+  }
+  .transport {
+    bottom: 4%;
+    font-size: 12px;
+  }
+  .counter span + b,
+  .ticks {
+    display: none;
+  }
+  .counter {
+    gap: 7px;
+  }
+
+  .counter span:first-child:after {
+    content: ' /';
+    opacity: 0.5;
+  }
+  .arrows {
+    gap: 5px;
+  }
+  .arrows a {
+    width: 36px;
+    height: 36px;
+  }
+  .continue {
+    white-space: nowrap;
+    gap: 5px;
+  }
+  .stage.telling:before,
+  .flat .beat {
+    background-image: url('/cutout-mobile.webp');
+  }
+  .flat .glass-shot {
+    background-image: url('/lens-mobile.webp');
+  }
+  .flat .wing-shot {
+    background-image: url('/wings-mobile.webp');
+  }
+}
+@media (max-width: 380px) {
+  .flight nav {
+    margin-right: 10px;
+  }
+  .get-app {
+    padding: 8px 10px;
+  }
+  .flight .wordmark {
+    font-size: 18px;
+  }
+  .wordmark img {
+    width: 26px;
+  }
+  .continue {
+    left: 46%;
+  }
+}
+
+.shutter {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 70% at 56% 63%, #ffb662, #fd5a21 32%, #83241b 63%, #230c11);
+  z-index: 2;
+  opacity: 0;
+}
+@media (max-height: 659px) and (min-aspect-ratio: 6/5) {
+  .flight header {
+    height: min(15svh, 76px);
+  }
+  .flight .wordmark {
+    font-size: 20px;
+  }
+  .flight .get-app {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  .flight nav {
+    gap: 16px;
+  }
+  .flight nav a:first-child {
+    display: block;
+  }
+  .beat p {
+    font-size: clamp(13px, 2.6svh, 16px);
+    line-height: 1.28;
+    margin-top: 1.65svh;
+  }
+  .beat h2 {
+    font-size: min(8vw, 11.5svh);
+  }
+  .cutout {
+    padding-top: 18svh;
+  }
+  .cutout p br {
+    display: none;
+  }
+  .cutout p {
+    max-width: 28em;
+  }
+  .glass-shot h2,
+  .wing-shot h2 {
+    font-size: 10svh;
+  }
+  .wing-shot p {
+    max-width: 37em;
+  }
+  .transport {
+    font-size: 12px;
+    bottom: 2%;
+  }
+  .arrows a {
+    width: 35px;
+    height: 35px;
+  }
+  .counter b {
+    display: none;
+  }
+  .hero h1 {
+    font-size: min(9vw, 15svh);
+  }
+  .hero p {
+    font-size: min(2.3vw, 4svh);
+    margin: 2svh 0 3svh;
+  }
+  .hero small {
+    margin-top: 6px;
+  }
+  .hero .cta {
+    min-height: 39px;
+    height: 39px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+  .hero .demo-link {
+    font-size: 12px;
+  }
+  .base-controls {
+    bottom: 4%;
+  }
+}
+@media (max-width: 800px) and (min-aspect-ratio: 6/5) {
+  .flight nav a:not(:first-child),
+  .flight header .github {
+    display: none;
+  }
+  .flight header .wordmark {
+    font-size: 18px;
+  }
+}
+@media (min-width: 510px) and (max-aspect-ratio: 20/21),
+  (min-width: 510px) and (max-width: 800px) and (max-aspect-ratio: 6/5) {
+  .glass-shot,
+  .wing-shot {
+    padding-top: calc(var(--frame) * 0.14);
+  }
+  .glass-shot h2,
+  .wing-shot h2 {
+    font-size: min(9.5vw, 7.5svh);
+  }
+  .glass-shot p,
+  .wing-shot p {
+    font-size: clamp(15px, 2.2svh, 20px);
+  }
+}
+.dimensions strong {
+  font-weight: 500;
+}
+.inspect {
+  position: absolute;
+  left: 50%;
+  top: 61.3%;
+  width: min(45vw, 76svh);
+  height: 13%;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: zoom-in;
+  display: grid;
+  place-items: center;
+}
+.inspect span {
+  width: 12svh;
+  aspect-ratio: 1;
+  border: 1px solid #ffffff70;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(1.25);
+  transition:
+    opacity 0.3s,
+    transform 0.65s var(--sweep);
+}
+.inspect:is(:hover, :focus-visible) span {
+  opacity: 1;
+  transform: scale(1);
+}
+.inspect:is(:hover, :focus-visible) + .dimensions strong {
+  font-size: 0;
+  letter-spacing: 0;
+}
+.inspect:is(:hover, :focus-visible) + .dimensions strong:after {
+  content: 'LOOK INSIDE ↗';
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.base-controls .explore {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.base-controls .counter {
+  text-shadow: 0 1px 5px #00104082;
+}
+@media (max-width: 800px), (max-aspect-ratio: 20/21) {
+  .inspect {
+    width: 80%;
+    top: 62.3%;
+  }
+  .inspect span {
+    width: 13vw;
+  }
+  .base-controls .counter {
+    display: none;
+  }
+  .base-controls .explore {
+    position: static;
+    transform: none;
+  }
+}
+@media (max-width: 370px) and (max-height: 620px) {
+  .flight header {
+    height: 58px;
+  }
+  .hero h1 {
+    font-size: 15.5vw;
+  }
+  .hero p {
+    font-size: 16px;
+  }
+  .hero .cta {
+    min-height: 40px;
+    height: 40px;
+  }
+  .glass-shot {
+    padding-top: 13svh;
+  }
+  .glass-shot p {
+    font-size: 14px;
+  }
+}
