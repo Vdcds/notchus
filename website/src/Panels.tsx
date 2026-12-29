@@ -6,11 +6,14 @@ import {
   CodeIcon,
   CopyIcon,
   CubeIcon,
+  CursorClickIcon,
   DesktopIcon,
   FigmaLogoIcon,
   FolderIcon,
   GithubLogoIcon,
+  GlobeIcon,
   KeyboardIcon,
+  LaptopIcon,
   MagnifyingGlassIcon,
   MicrophoneIcon,
   MoonStarsIcon,
@@ -25,10 +28,12 @@ import { Bars, clock, Slider } from './Media'
 import { modes, type Navigate } from './modes'
 
 export const spaces = [
-  { app: 'Finder', icon: FolderIcon },
-  { app: 'T3 Code', icon: TerminalIcon },
-  { app: 'Figma', icon: FigmaLogoIcon },
-]
+  { id: 0, app: 'Finder', icon: FolderIcon, display: 'Built-in', pos: 'Bottom', index: 1, full: false, bg: 0 },
+  { id: 1, app: 'T3 Code', icon: TerminalIcon, display: 'Built-in', pos: 'Bottom', index: 2, full: true, bg: 1 },
+  { id: 2, app: 'Figma', icon: FigmaLogoIcon, display: 'Built-in', pos: 'Bottom', index: 3, full: true, bg: 2 },
+  { id: 3, app: 'Chrome', icon: GlobeIcon, display: 'EK240Y G0', pos: 'Top', index: 1, full: false, bg: 1 },
+  { id: 4, app: 'YouTube', icon: DesktopIcon, display: 'EK240Y G0', pos: 'Top', index: 2, full: true, bg: 2 },
+] as const
 
 export function Ring({ value, color }: { value: number; color: string }) {
   return (
@@ -211,20 +216,75 @@ export function Prompter({ reduced, visible }: Motion) {
   )
 }
 
-export function Spaces({ space, switchSpace }: { space: number; switchSpace: (id: number) => void }) {
+export function Spaces({
+  space,
+  switchSpace,
+}: {
+  space: number
+  switchSpace: (id: number) => void
+}) {
+  const [filter, setFilter] = useState<'all' | 'Built-in' | 'EK240Y G0'>('all')
+  const groups = [
+    { name: 'Built-in' as const, pos: 'BOTTOM', builtIn: true, color: '#9ce9cc', items: spaces.filter((s) => s.display === 'Built-in') },
+    { name: 'EK240Y G0' as const, pos: 'TOP', builtIn: false, color: '#5ca9ff', items: spaces.filter((s) => s.display === 'EK240Y G0') },
+  ].filter((g) => filter === 'all' || g.name === filter)
+
   return (
-    <div className="spaces">
-      {spaces.map(({ app, icon: Icon }, i) => (
-        <button key={app} aria-pressed={space === i} onClick={() => switchSpace(i)}>
-          <span className={'mini bg-' + i}>
-            <span>
-              <Icon weight="fill" />
-            </span>
-          </span>
-          Space {i + 1}
-          <small>{app}</small>
-        </button>
-      ))}
+    <div className="spaces-multi">
+      <div className="between spaces-bar">
+        <div>
+          {(['all', 'Built-in', 'EK240Y G0'] as const).map((key) => (
+            <button
+              key={key}
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+            >
+              {key === 'all' ? 'All (5)' : key}
+            </button>
+          ))}
+        </div>
+        <small>
+          <CursorClickIcon /> Click to jump cursor
+        </small>
+      </div>
+      <div className="display-groups">
+        {groups.map((group) => (
+          <div
+            key={group.name}
+            className="display-group"
+            style={{ '--grp': group.color } as CSSProperties}
+          >
+            <div className="group-head">
+              {group.builtIn ? <LaptopIcon weight="bold" /> : <DesktopIcon weight="bold" />}
+              <strong>{group.name}</strong>
+              <em>{group.pos}</em>
+            </div>
+            <div className="group-cards">
+              {group.items.map((item) => {
+                const Icon = item.icon
+                const active = space === item.id
+                return (
+                  <button
+                    key={item.id}
+                    aria-pressed={active}
+                    onClick={() => switchSpace(item.id)}
+                  >
+                    <span className={'mini bg-' + item.bg}>
+                      <b>{item.index}</b>
+                      {active && <i>LIVE</i>}
+                      <span>
+                        <Icon weight="fill" />
+                      </span>
+                    </span>
+                    <strong>{item.app}</strong>
+                    <small>{item.full ? 'Full' : 'Desk'}</small>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

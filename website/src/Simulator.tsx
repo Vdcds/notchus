@@ -3,23 +3,26 @@ import {
   AppleLogoIcon,
   BatteryFullIcon,
   CaretUpIcon,
+  CursorClickIcon,
   MagnifyingGlassIcon,
   MicrophoneIcon,
   SlidersHorizontalIcon,
   WifiHighIcon,
 } from '@phosphor-icons/react'
 import { modes, type Mode } from './modes'
-import { Bars, Deck, useMedia, Cover } from './Media'
+import { Bars, Cover, Deck, FullScreenStage, useMedia, type MediaStage } from './Media'
 import { Agents, Dictation, Prompter, Search, Spaces, spaces, Tray } from './Panels'
 import { Cockpit, FocusClock, Tasks, useFocus } from './Cockpit'
+import { SystemPanel } from './SystemPanel'
 import './simulator.css'
 
 function MenuBar({ space }: { space: number }) {
+  const current = spaces[space] ?? spaces[0]
   return (
     <div aria-hidden className="menu-bar between">
       <div>
         <AppleLogoIcon weight="fill" />
-        <strong>{spaces[space].app}</strong>
+        <strong>{current.app}</strong>
         <span>File</span>
         <span>Edit</span>
         <span>View</span>
@@ -32,7 +35,7 @@ function MenuBar({ space }: { space: number }) {
         <WifiHighIcon weight="bold" />
         <MagnifyingGlassIcon weight="bold" />
         <SlidersHorizontalIcon weight="fill" />
-        <span>Mon Jun 9</span>9:41 AM
+        <span>Mon Dec 29</span>9:41 AM
       </div>
     </div>
   )
@@ -49,23 +52,46 @@ function useReducedMotion() {
   return reduced
 }
 
-export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode) => void }) {
+export function Simulator({
+  mode,
+  setMode,
+  mediaStage,
+  setMediaStage,
+}: {
+  mode: Mode
+  setMode: (mode: Mode) => void
+  mediaStage: MediaStage
+  setMediaStage: (stage: MediaStage) => void
+}) {
   const [peek, setPeek] = useState(false)
-  const [space, switchSpace] = useState(0)
+  const [space, setSpace] = useState(1)
+  const [jumpToast, setJumpToast] = useState<string | null>(null)
   const [app, selectApp] = useState('')
   const [night, setNight] = useState(false)
   const [light, setLight] = useState(85)
   const [visible, setVisible] = useState(true)
   const stage = useRef<HTMLElement>(null)
   const notch = useRef<HTMLDivElement>(null)
+  const toastTimer = useRef<number | undefined>(undefined)
   const reduced = useReducedMotion()
   const media = useMedia(visible)
   const focus = useFocus()
   const active = peek && mode === 'idle' ? 'home' : mode
+  const currentSpace = spaces[space] ?? spaces[0]
 
   function go(id: Mode) {
     setPeek(false)
+    setMediaStage(null)
     setMode(id)
+  }
+
+  function switchSpace(id: number) {
+    const target = spaces[id]
+    if (!target) return
+    setSpace(id)
+    setJumpToast(`Cursor jumped → ${target.display} · Space ${target.index} (${target.app})`)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setJumpToast(null), 2400)
   }
 
   useEffect(() => {
@@ -86,6 +112,23 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!visible) return
+      if (mediaStage) {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          setMediaStage(null)
+          return
+        }
+        if (e.key.toLowerCase() === 'l') {
+          e.preventDefault()
+          setMediaStage(mediaStage === 'artwork' ? 'lyrics' : 'artwork')
+          return
+        }
+        if (e.code === 'Space' && stage.current?.contains(document.activeElement)) {
+          e.preventDefault()
+          media.toggle()
+          return
+        }
+      }
       if (e.key === 'Escape' && stage.current?.contains(document.activeElement)) {
         go('idle')
         return
@@ -99,7 +142,7 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mode, visible, setMode])
+  }, [mode, visible, setMode, mediaStage, setMediaStage, media])
 
   const panel = () => {
     switch (active) {
@@ -110,7 +153,9 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
       case 'tasks':
         return <Tasks focus={focus} go={go} />
       case 'media':
-        return <Deck media={media} />
+        return <Deck media={media} openStage={(next) => setMediaStage(next)} />
+      case 'system':
+        return <SystemPanel />
       case 'agents':
         return <Agents />
       case 'dictation':
@@ -143,8 +188,16 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
       <div className="shell">
         <div className="bezel">
           <div className="desktop" style={{ '--brightness': 0.32 + light * 0.008 } as CSSProperties}>
-            <div className={'wallpaper bg-' + space + (night ? ' night' : '')} />
+            <div className={'wallpaper bg-' + currentSpace.bg + (night ? ' night' : '')} />
             <MenuBar space={space} />
+            {mediaStage && (
+              <FullScreenStage
+                media={media}
+                stage={mediaStage}
+                setStage={setMediaStage}
+                reduced={reduced}
+              />
+            )}
             <div className="instrument">
               <div
                 className={active === 'idle' ? 'notch idle' : 'notch'}
@@ -176,21 +229,36 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
                   <>
                     <div className="controls between" role="group" aria-label="Notch controls">
                       <div>
-                        {active === 'home' ? <button className="clock-link" onClick={() => go('clock')} title="Clock">9:41 AM</button> : modes
-                          .filter((m) =>
-                            ['home', 'media', 'agents', 'prompter', 'spaces', 'tray'].includes(m.id),
-                          )
-                          .map(({ id, name, icon: Icon }) => (
-                            <button
-                              title={name}
-                              aria-label={name}
-                              aria-pressed={active === id}
-                              key={id}
-                              onClick={() => go(id)}
-                            >
-                              <Icon weight={active === id ? 'fill' : 'regular'} />
+                        {active === 'home' ? (
+                          <>
+                            <button className="clock-link" onClick={() => go('clock')} title="Clock">
+                              9:41 AM
                             </button>
-                          ))}
+                            <button
+                              title="System (Battery · RAM · Storage)"
+                              aria-label="System"
+                              onClick={() => go('system')}
+                            >
+                              <BatteryFullIcon weight="fill" />
+                            </button>
+                          </>
+                        ) : (
+                          modes
+                            .filter((m) =>
+                              ['home', 'media', 'system', 'spaces', 'agents', 'tray'].includes(m.id),
+                            )
+                            .map(({ id, name, icon: Icon }) => (
+                              <button
+                                title={name}
+                                aria-label={name}
+                                aria-pressed={active === id}
+                                key={id}
+                                onClick={() => go(id)}
+                              >
+                                <Icon weight={active === id ? 'fill' : 'regular'} />
+                              </button>
+                            ))
+                        )}
                       </div>
                       <div>
                         <button
@@ -221,27 +289,39 @@ export function Simulator({ mode, setMode }: { mode: Mode; setMode: (mode: Mode)
                 )}
               </div>
             </div>
-            <div className={active === 'idle' ? 'annotation folded' : 'annotation'} aria-hidden>
-              <svg
-                viewBox="0 0 92 52"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M89 42Q43 54 5 10M6 28Q4 17 4 8L24 11" />
-              </svg>
-              {active === 'idle' ? 'Hover here' : 'Try it out'}
-            </div>
-            <div className="modes" role="group" aria-label="Demo views">
-              {modes.filter(({ id }) => id !== 'tasks' && id !== 'clock').map(({ id, name, icon: Icon }) => (
-                <button key={id} onClick={() => go(id)} aria-pressed={active === id}>
-                  <Icon weight={active === id ? 'fill' : 'regular'} />
-                  {name}
-                </button>
-              ))}
-            </div>
+            {jumpToast && !mediaStage && (
+              <div className="jump-toast" role="status" aria-live="polite">
+                <CursorClickIcon weight="fill" />
+                {jumpToast}
+              </div>
+            )}
+            {!mediaStage && (
+              <>
+                <div className={active === 'idle' ? 'annotation folded' : 'annotation'} aria-hidden>
+                  <svg
+                    viewBox="0 0 92 52"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M89 42Q43 54 5 10M6 28Q4 17 4 8L24 11" />
+                  </svg>
+                  {active === 'idle' ? 'Hover here' : active === 'media' ? 'Click cover or lyrics' : 'Try it out'}
+                </div>
+                <div className="modes" role="group" aria-label="Demo views">
+                  {modes
+                    .filter(({ id }) => id !== 'tasks' && id !== 'clock')
+                    .map(({ id, name, icon: Icon }) => (
+                      <button key={id} onClick={() => go(id)} aria-pressed={active === id}>
+                        <Icon weight={active === id ? 'fill' : 'regular'} />
+                        {name}
+                      </button>
+                    ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowDownIcon, AppleLogoIcon, ArrowDownRightIcon } from '@phosphor-icons/react'
+import { ArrowDownIcon, AppleLogoIcon, ArrowDownRightIcon, SparkleIcon } from '@phosphor-icons/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import type { Mode } from './modes'
+import type { MediaStage } from './Media'
 import './flight.css'
 import { Counter, Story, StoryMarkers, reveal } from './Story'
 
@@ -127,7 +129,7 @@ function useSequence(setChapter: (index: number) => void) {
           .fromTo(hero, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.22 }, 3.05)
           .from('.hero h1 i', { yPercent: 110, stagger: 0.019, duration: 0.28, ease: 'power3.out' }, 3.06)
           .from(
-            '.hero sup, .hero p, .actions, .hero small, .base-controls',
+            '.hero sup, .hero p, .actions, .hero small, .hero-highlights, .base-controls',
             { opacity: 0, y: 18, duration: 0.26, stagger: 0.03 },
             3.1,
           )
@@ -178,12 +180,13 @@ function useSequence(setChapter: (index: number) => void) {
           },
         })
       }
-      scrub(2, '.sleeve', { rotation: -19, yPercent: 9 }, { rotation: 1, yPercent: -8 })
-      scrub(3, '.gauges > div:first-child', { yPercent: -19 }, { yPercent: 19 })
-      scrub(3, '.gauges > div:last-child', { yPercent: 19 }, { yPercent: -19 })
-      scrub(5, '.readout p', { yPercent: 32 }, { yPercent: -32 })
-      scrub(6, '.stack', { rotation: 9, scale: 0.85 }, { rotation: -8, scale: 1.1 })
-      scrub(7, '.orb', { yPercent: 20 }, { yPercent: -17 })
+      scrub(2, '.depth-stage', { rotation: -7, yPercent: 7 }, { rotation: 3, yPercent: -7 })
+      scrub(3, '.sys-exhibit', { yPercent: 9, scale: 0.94 }, { yPercent: -8, scale: 1.04 })
+      scrub(4, '.monitors-stack', { rotation: 6, scale: 0.9 }, { rotation: -5, scale: 1.06 })
+      scrub(5, '.gauges > div:first-child', { yPercent: -19 }, { yPercent: 19 })
+      scrub(5, '.gauges > div:last-child', { yPercent: 19 }, { yPercent: -19 })
+      scrub(7, '.readout p', { yPercent: 32 }, { yPercent: -32 })
+      scrub(8, '.orb', { yPercent: 20 }, { yPercent: -17 })
     })
     return () => media.revert()
   }, [])
@@ -194,10 +197,12 @@ export function Flight({
   children,
   version,
   download,
+  onPickFeature,
 }: {
   children: [ReactNode, ReactNode]
   version: string
   download: string
+  onPickFeature: (mode: Mode, stage?: MediaStage) => void
 }) {
   const [chapter, setChapter] = useState(0)
   const ref = useSequence(setChapter)
@@ -250,6 +255,20 @@ export function Flight({
             <small>
               macOS 15+ <b>·</b> Apple Silicon
             </small>
+            <div className="hero-highlights" aria-label="New in v1.12">
+              <span>
+                <SparkleIcon weight="fill" /> New in v{version}
+              </span>
+              <a href="#playground" onClick={() => onPickFeature('media', 'artwork')}>
+                Depth Artwork &amp; Lyrics
+              </a>
+              <a href="#playground" onClick={() => onPickFeature('system', null)}>
+                RAM Grid &amp; Storage Cleanup
+              </a>
+              <a href="#playground" onClick={() => onPickFeature('spaces', null)}>
+                Multi-Display Spaces
+              </a>
+            </div>
           </div>
           <div className="base-controls">
             <Counter index={3} />

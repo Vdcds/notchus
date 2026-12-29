@@ -15,6 +15,7 @@ import {
 import { Flight } from './Flight'
 import { Simulator } from './Simulator'
 import type { Mode } from './modes'
+import type { MediaStage } from './Media'
 import { Features } from './Features'
 import './style.css'
 
@@ -117,8 +118,14 @@ function Install() {
 
 function App() {
   const [mode, setMode] = useState<Mode>('media')
+  const [mediaStage, setMediaStage] = useState<MediaStage>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [sponsorUrl, setSponsorUrl] = useState<string | null>(null)
+
+  function openDemo(nextMode: Mode, nextStage: MediaStage = null) {
+    setMode(nextMode)
+    setMediaStage(nextStage)
+  }
 
   async function openSupport() {
     dialog.current?.showModal()
@@ -135,7 +142,7 @@ function App() {
   return (
     <>
       <main id="overview">
-        <Flight version={version} download={download}>
+        <Flight version={version} download={download} onPickFeature={openDemo}>
           <header>
             <Wordmark light />
             <nav aria-label="Main">
@@ -152,9 +159,14 @@ function App() {
               </a>
             </div>
           </header>
-          <Simulator mode={mode} setMode={setMode} />
+          <Simulator
+            mode={mode}
+            setMode={setMode}
+            mediaStage={mediaStage}
+            setMediaStage={setMediaStage}
+          />
         </Flight>
-        <Features open={setMode} />
+        <Features open={openDemo} />
         <Install />
       </main>
       <footer>

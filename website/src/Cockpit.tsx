@@ -56,6 +56,8 @@ export function Cockpit({ media, go, space, focus }: {
 }) {
   const [tools, showTools] = useState(false)
   const open = tasks.length - focus.done.length
+  const currentSpace = spaces[space] ?? spaces[0]
+  const sameDisplayCount = spaces.filter((s) => s.display === currentSpace.display).length
   return (
     <div className="home">
       {tools ? (
@@ -78,9 +80,9 @@ export function Cockpit({ media, go, space, focus }: {
               <span><small>Focus timer</small>{clock(focus.remaining)}</span>
             </button>
           ) : (
-            <button className="readout-main" onClick={() => go('spaces')} aria-label={'Space ' + (space + 1) + ', ' + spaces[space].app}>
-              <Dial fraction={(space + 1) / spaces.length} space={space} />
-              <span><small>{space ? 'Full screen' : 'Desktop'}</small>{spaces[space].app}</span>
+            <button className="readout-main" onClick={() => go('spaces')} aria-label={'Space ' + currentSpace.index + ', ' + currentSpace.app}>
+              <Dial fraction={currentSpace.index / sameDisplayCount} space={currentSpace.index - 1} />
+              <span><small>{currentSpace.display} · {currentSpace.full ? 'Full screen' : 'Desktop'}</small>{currentSpace.app}</span>
             </button>
           )}
           <div className="status">
