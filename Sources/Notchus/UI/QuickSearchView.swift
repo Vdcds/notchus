@@ -21,17 +21,21 @@ struct QuickSearchView: View {
         // 1. Virtual Desktops & Open Apps
         for space in state.spaces.spaces {
             for app in space.apps {
-                if q.isEmpty || app.name.lowercased().contains(q) || "space \(space.index)".contains(q) {
+                if q.isEmpty
+                    || app.name.lowercased().contains(q)
+                    || "space \(space.index)".contains(q)
+                    || space.shortDisplayName.lowercased().contains(q) {
+                    let kind = space.isFullScreen ? "Full Screen · Space \(space.index)" : "Desktop \(space.index)"
                     results.append(
                         SearchHit(
                             id: "space-\(space.id)-\(app.pid)",
                             title: app.name,
-                            subtitle: space.isFullScreen ? "Full Screen · Space \(space.index)" : "Desktop \(space.index)",
+                            subtitle: state.spaces.isMultiDisplay ? "\(space.shortDisplayName) · \(kind)" : kind,
                             badge: "S\(space.index)",
                             icon: app.icon,
                             symbol: nil
                         ) {
-                            state.spaces.switchTo(app: app)
+                            state.spaces.switchTo(app: app, in: space)
                             state.closeSearch()
                         }
                     )

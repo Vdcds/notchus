@@ -168,6 +168,16 @@ final class NotchState {
             }
         }
 
+        self.spaces.onWillSwitchSpace = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.mode == .expanded || self.mode == .peekingSpaces {
+                    self.isPinned = false
+                    self.collapse(force: true)
+                }
+            }
+        }
+
         self.t3Code.onLowLimits = { [weak self] warnings in
             self?.showLimitNotices(warnings)
         }

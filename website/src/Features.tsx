@@ -121,11 +121,11 @@ const chapters = [
     ),
     body: (
       <>
-        A brief peek when you go full screen shows what’s open on your other desktops. Pick a preview to
-        jump straight to that Space or app.
+        Color-coded monitor groups label every connected display and its desk position, with live Space
+        badges across each screen. Click any Space or app to switch and warp your cursor straight there.
       </>
     ),
-    note: <>Rearrange desktops in Mission Control and the previews follow automatically.</>,
+    note: <>Rearrange desktops in Mission Control or move external monitors and the layout updates automatically.</>,
   },
   {
     mode: 'tray',

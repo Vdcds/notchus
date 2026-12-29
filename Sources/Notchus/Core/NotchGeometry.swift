@@ -34,7 +34,8 @@ struct NotchGeometry: Equatable {
         )
     }
 
-    /// Screen-space hit rect for triggering hover over the physical notch (slightly generous vertical band)
+    /// Screen-space hit rect for triggering hover over the physical notch.
+    /// Clamped vertically to `topY` so vertically stacked monitors never falsely trigger across the shared border.
     var hoverTriggerRect: CGRect {
         let width = max(physicalNotchWidth + 44, 224)
         let height = max(physicalNotchHeight + 6, 36)
@@ -42,7 +43,7 @@ struct NotchGeometry: Equatable {
             x: centerX - width / 2,
             y: topY - height,
             width: width,
-            height: height + 4
+            height: height
         )
     }
 
@@ -54,7 +55,7 @@ struct NotchGeometry: Equatable {
             x: centerX - w / 2,
             y: topY - h,
             width: w,
-            height: h + 4
+            height: h
         )
     }
 

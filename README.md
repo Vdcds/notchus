@@ -1,12 +1,18 @@
-# Notchus v1.11
+# Notchus v1.12
 
 A native SwiftUI command center for your MacBook notch.
 
-[Try the interactive demo](https://notchus.site/) · [Download for Apple Silicon](https://github.com/Vdcds/notchus/releases/download/v1.11.0/Notchus-1.11-macOS-arm64.zip) · [Release notes](https://github.com/Vdcds/notchus/releases/tag/v1.11.0)
+[Try the interactive demo](https://notchus.site/) · [Download for Apple Silicon](https://github.com/Vdcds/notchus/releases/download/v1.12.0/Notchus-1.12-macOS-arm64.zip) · [Release notes](https://github.com/Vdcds/notchus/releases/tag/v1.12.0)
 
 Requires macOS 15 or later. The ZIP contains an ad-hoc signed app without Apple notarization. macOS may block it. You can also build from source with Swift 6 and the macOS SDK.
 
-## What's new in 1.11
+## What's new in 1.12
+
+- **Multi-display Spaces clarity**: Color-coded monitor sections in the Spaces tab with display filter pills, physical desk position tags (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`), active `LIVE` badges, and `FULL`/`DESK` labels for every connected display.
+- **Click any Space → jump your cursor there**: Clicking a Space card, app icon, or Quick Search Space result warps your cursor straight onto that Space's window or monitor while switching focus cleanly.
+- **Stacked-display hover fix**: Clamped notch hover hitboxes strictly to the MacBook display edge so vertically stacked monitors never falsely trigger the notch across the shared border.
+
+## Previous highlights (1.11)
 
 - **Full-screen depth artwork & synced lyrics**: Click album artwork or a YouTube thumbnail in Media for an edge-to-edge lock-screen-style view with on-device Vision subject depth and cursor parallax, or press **L** / click the quote bubble for synced LRCLIB lyrics with click-to-seek and manual alignment.
 - **System tab (Battery, RAM & Storage)**: One-glance 1h/24h/7d battery graphs with unusual drain warnings and a 14-day uptime shutdown reminder, a GitHub-style app-colored RAM grid, and a storage donut chart.
