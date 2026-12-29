@@ -345,3 +345,28 @@ struct UsageMeter: View {
         .accessibilityHidden(true)
     }
 }
+
+/// The notch is a nonactivating panel. Track hover even when another app is key.
+struct NotchTrackingArea: NSViewRepresentable {
+    var moved: (CGPoint?) -> Void
+
+    final class Tracker: NSView {
+        var moved: ((CGPoint?) -> Void)?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect,
+                .mouseEnteredAndExited, .mouseMoved], owner: self, userInfo: nil))
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+        override func mouseMoved(with event: NSEvent) { moved?(convert(event.locationInWindow, from: nil)) }
+        override func mouseExited(with event: NSEvent) { moved?(nil) }
+    }
+
+    func makeNSView(context: Context) -> Tracker { Tracker(frame: .zero) }
+    func updateNSView(_ tracker: Tracker, context: Context) { tracker.moved = moved }
+}

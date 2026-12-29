@@ -37,6 +37,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
     case spaces
     case teleprompter
     case tray
+    case system
 
     var id: String { rawValue }
 
@@ -50,6 +51,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .spaces: return "Spaces"
         case .teleprompter: return "Prompt"
         case .tray: return "Tray"
+        case .system: return "System"
         }
     }
 
@@ -63,6 +65,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .spaces: return "macwindow.on.rectangle"
         case .teleprompter: return "text.quote"
         case .tray: return "switch.2"
+        case .system: return "gauge.with.dots.needle.50percent"
         }
     }
 }
@@ -109,11 +112,15 @@ final class NotchState {
     let menuBarApps: MenuBarAppsService
     let dictation: DictationService
     let teleprompter: TeleprompterService
+    let battery = BatteryService()
+    let systemUsage = SystemUsage()
+    var systemMetric: SystemMetric = .battery
     let clock: TimerStopwatchService
     let todos: TodosService
     let calendar: CalendarService
 
     @ObservationIgnored var onNeedsKeyFocusChanged: ((Bool) -> Void)?
+    @ObservationIgnored var onShowArtwork: ((_ showLyrics: Bool) -> Void)?
 
     @ObservationIgnored private var peekDismissTask: Task<Void, Never>?
     @ObservationIgnored private var dictationDismissTask: Task<Void, Never>?

@@ -18,6 +18,7 @@ final class NotchPanel: NSPanel {
 final class NotchWindowController {
     let state: NotchState
     private let panel: NotchPanel
+    private var artworkPanel: ArtworkPanel?
     private let hostingView: NSHostingView<NotchRootView>
 
     private var globalMouseMoveMonitor: Any?
@@ -46,6 +47,7 @@ final class NotchWindowController {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.isMovable = false
+        panel.acceptsMouseMovedEvents = true
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
         panel.worksWhenModal = true
@@ -74,6 +76,7 @@ final class NotchWindowController {
         registerGlobalHotKeys()
         observeScreenChanges()
 
+        state.onShowArtwork = { [weak self] in self?.showArtwork(lyrics: $0) }
         state.onNeedsKeyFocusChanged = { [weak self] wantsFocus in
             Task { @MainActor [weak self] in
                 self?.setKeyFocus(wantsFocus)
@@ -110,9 +113,30 @@ final class NotchWindowController {
     }
 
     private func repositionPanel() {
+        if let screen = NSScreen.screens.first {
+            artworkPanel?.setFrame(screen.frame, display: true)
+        }
         let geom = NotchGeometry.current()
         state.geometry = geom
         panel.setFrame(geom.hostPanelFrame, display: true)
+    }
+
+    private func showArtwork(lyrics: Bool) {
+        guard artworkPanel == nil, lyrics ? state.media.track.hasContent : state.media.track.artwork != nil,
+              let screen = NSScreen.screens.first else { return }
+        hoverOpenTask?.cancel()
+        hoverOpenTask = nil
+        hoverCloseTask?.cancel()
+        hoverCloseTask = nil
+        state.collapse()
+        panel.ignoresMouseEvents = true
+        state.media.showsLyrics = lyrics
+        let artwork = ArtworkPanel(frame: screen.frame, media: state.media) { [weak self] in
+            self?.artworkPanel = nil
+            self?.handlePointerMove(at: NSEvent.mouseLocation)
+        }
+        artworkPanel = artwork
+        artwork.present()
     }
 
     private func setupMonitors() {
@@ -140,6 +164,9 @@ final class NotchWindowController {
 
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
             guard let self else { return event }
+            if let artwork = self.artworkPanel {
+                return artwork.handleKey(event) ? nil : event
+            }
             if event.keyCode == 53 { // Escape
                 if self.state.mode == .dictating {
                     self.state.cancelDictation()
@@ -170,6 +197,7 @@ final class NotchWindowController {
     }
 
     private func handlePointerMove(at mousePoint: NSPoint) {
+        guard artworkPanel == nil else { return }
         let geom = state.geometry
         let currentSize = state.currentSurfaceSize
         let surfaceRect = geom.surfaceScreenRect(width: currentSize.width, height: currentSize.height, padding: 10)
@@ -283,6 +311,10 @@ final class NotchWindowController {
     }
 
     private func handleGlobalClick(at mousePoint: NSPoint) {
+        if let artworkPanel, !artworkPanel.frame.contains(mousePoint) {
+            artworkPanel.dismiss()
+            return
+        }
         guard state.mode == .expanded else { return }
         let rect = state.geometry.surfaceScreenRect(
             width: state.currentSurfaceSize.width,
@@ -381,6 +413,7 @@ final class NotchWindowController {
     }
 
     private func toggleNotchFromHotKey() {
+        artworkPanel?.dismiss()
         state.toggleExpanded()
         let isExpanded = state.mode == .expanded
         panel.ignoresMouseEvents = !isExpanded
@@ -390,6 +423,7 @@ final class NotchWindowController {
     }
 
     private func toggleDictationFromHotKey() {
+        artworkPanel?.dismiss()
         state.toggleDictation()
         panel.allowsKeyFocus = false // NEVER steal focus from the app where the user's cursor sits!
         panel.orderFrontRegardless()

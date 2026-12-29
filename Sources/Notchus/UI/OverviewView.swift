@@ -160,7 +160,7 @@ struct OverviewView: View {
     private var tools: some View {
         Grid(horizontalSpacing: 4, verticalSpacing: 2) {
             GridRow {
-                ForEach([NotchTab.media, .agents, .clock, .todos]) { tab in
+                ForEach([NotchTab.media, .agents, .clock, .todos, .system]) { tab in
                     tool(tab.symbol, tab.title) { state.selectTab(tab) }
                 }
             }
@@ -168,6 +168,7 @@ struct OverviewView: View {
                 ForEach([NotchTab.spaces, .teleprompter, .tray]) { tab in
                     tool(tab.symbol, tab.title) { state.selectTab(tab) }
                 }
+                tool("mic", "Dictate") { state.toggleDictation() }
                 tool("gearshape", "Settings") { state.showSettings = true }
             }
         }

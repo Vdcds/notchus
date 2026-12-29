@@ -58,15 +58,21 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.10</string>
+    <string>1.11</string>
     <key>CFBundleVersion</key>
-    <string>110</string>
+    <string>111</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Notchus lists large downloads and moves only files you confirm to the Trash.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Notchus previews screenshots on your Desktop and moves only those you confirm to the Trash.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Notchus previews screenshots in Documents and moves only those you confirm to the Trash.</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Notchus uses Automation to read the current song or YouTube video and artwork from Spotify, Music, and your browser.</string>
     <key>NSMicrophoneUsageDescription</key>

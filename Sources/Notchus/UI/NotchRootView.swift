@@ -645,6 +645,8 @@ struct NotchRootView: View {
             TeleprompterView(state: state)
         case .tray:
             TrayMonitorsTabView(state: state)
+        case .system:
+            SystemTabView(service: state.battery, usage: state.systemUsage, selected: $state.systemMetric)
         }
     }
 
@@ -657,8 +659,10 @@ struct NotchRootView: View {
                     }
                     .buttonStyle(NotchPressStyle())
                 } else {
-                    MiniCDSSpriteView(mood: state.t3Code.activeRuns.isEmpty ? .idleChill : .sipping,
-                                      height: 29, interactive: true)
+                    if state.activeTab != .system || state.showSettings || state.isSearching {
+                        MiniCDSSpriteView(mood: state.t3Code.activeRuns.isEmpty ? .idleChill : .sipping,
+                                          height: 29, interactive: true)
+                    }
                     TimelineView(.everyMinute) { context in
                         HStack(spacing: 8) {
                             Button { state.selectTab(.clock) } label: {
@@ -666,6 +670,22 @@ struct NotchRootView: View {
                             }
                             .buttonStyle(NotchPressStyle())
                             .help("Open clock")
+                            if state.showsHome {
+                                let reading = state.battery.reading
+                                Button {
+                                    state.systemMetric = .battery
+                                    state.selectTab(.system)
+                                } label: {
+                                    Image(systemName: reading?.symbol ?? NotchTab.system.symbol)
+                                        .symbolRenderingMode(.hierarchical)
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(state.battery.hasWarning ? NotchTheme.amber : NotchTheme.secondaryText)
+                                        .frame(width: 26, height: 26)
+                                }
+                                .buttonStyle(NotchPressStyle())
+                                .help(reading.map { "Battery · \($0.level)% · \($0.status)" } ?? "Open System")
+                                .accessibilityLabel(reading.map { "Battery, \($0.level) percent" } ?? "System")
+                            }
                             if !state.clock.hasActiveClockForWings && !state.showsHome {
                                 Text(context.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
                                     .foregroundStyle(NotchTheme.subtleText)
@@ -720,14 +740,17 @@ struct NotchRootView: View {
                 let selected = state.activeTab == tab
                 Button { state.selectTab(tab) } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 11, weight: .medium))
+                        if selected {
+                            Image(systemName: tab.symbol)
+                                .font(.system(size: 11, weight: .medium))
+                        }
                         Text(tab.title)
                             .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
                             .lineLimit(1)
                     }
                     .foregroundStyle(selected ? .black : (hoveredTab == tab ? .white : NotchTheme.secondaryText))
-                    .frame(maxWidth: .infinity)
+                    .frame(width: selected ? 82 : nil)
+                    .frame(maxWidth: selected ? 82 : .infinity)
                     .frame(height: 30)
                     .background {
                         if selected {
@@ -759,6 +782,7 @@ struct NotchRootView: View {
 
     private func indicator(for tab: NotchTab) -> Color? {
         switch tab {
+        case .system where state.battery.hasWarning: NotchTheme.amber
         case .agents where state.t3Code.pendingApprovalsCount > 0 || !state.t3Code.lowLimits.isEmpty: NotchTheme.amber
         case .agents where !state.t3Code.activeRuns.isEmpty: NotchTheme.emerald
         case .clock where state.clock.hasActiveClockForWings: NotchTheme.amber

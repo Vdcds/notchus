@@ -4,7 +4,7 @@ struct MediaTabView: View {
     let state: NotchState
 
     private var track: NowPlayingTrack { state.media.track }
-    private var isPlaying: Bool { track.isPlaying || state.media.isAudioActiveOnSystem }
+    private var isPlaying: Bool { track.hasClock ? track.isPlaying : (track.isPlaying || state.media.isAudioActiveOnSystem) }
     private var title: String {
         if track.hasContent { return track.title }
         return isPlaying ? "Audio playing" : "Nothing playing"
@@ -25,30 +25,47 @@ struct MediaTabView: View {
             artwork
 
             VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 6) {
-                    if isPlaying {
-                        AudioEqualizerBars(isPlaying: true, color: NotchTheme.accent, height: 11)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(title)
+                            .font(.system(size: 20, weight: .semibold))
+                            .tracking(-0.4)
+                            .lineLimit(2)
+                            .help(title)
+                            .contentTransition(.opacity)
+                        HStack(spacing: 6) {
+                            if isPlaying {
+                                AudioEqualizerBars(isPlaying: true, color: NotchTheme.accent, height: 11)
+                            }
+                            Text(subtitle)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(NotchTheme.secondaryText)
+                                .lineLimit(1)
+                            if state.media.needsMediaAutomationPrompt {
+                                Button("Sync title") { state.media.requestRichMediaSync() }
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(NotchTheme.accent)
+                                    .buttonStyle(NotchPressStyle())
+                                    .fixedSize()
+                            }
+                        }
                     }
-                    Text(subtitle)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(NotchTheme.secondaryText)
-                        .lineLimit(1)
-                    if state.media.needsMediaAutomationPrompt {
-                        Button("Sync title") { state.media.requestRichMediaSync() }
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(NotchTheme.accent)
-                            .buttonStyle(NotchPressStyle())
-                            .fixedSize()
+                    Spacer(minLength: 0)
+                    if track.hasContent {
+                        Button { state.onShowArtwork?(true) } label: {
+                            Image(systemName: "quote.bubble")
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(width: 34, height: 34)
+                                .background(.white.opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(NotchPressStyle())
+                        .accessibilityLabel("Show lyrics")
+                        .help("Show lyrics from LRCLIB")
                     }
                 }
-                Text(title)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(track.duration > 0 ? 2 : 3)
-                    .help(title)
-                    .contentTransition(.opacity)
+                .foregroundStyle(.white)
                 Spacer(minLength: 0)
-                if track.duration > 0 {
+                if track.hasClock {
                     VStack(spacing: 0) {
                         scrubBar
                         HStack {
@@ -60,7 +77,7 @@ struct MediaTabView: View {
                         .foregroundStyle(NotchTheme.secondaryText)
                     }
                 }
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     transport("backward.fill", "Previous", action: state.media.previousTrack)
                     transport(isPlaying ? "pause.fill" : "play.fill", isPlaying ? "Pause" : "Play",
                               primary: true, action: state.media.togglePlayPause)
@@ -79,24 +96,43 @@ struct MediaTabView: View {
             ZStack {
                 NotchTheme.graphite
                 if let art = track.artwork {
-                    GeometryReader { geo in
-                        Image(nsImage: art).resizable().scaledToFill()
-                            .frame(width: geo.size.width, height: geo.size.height)
-                            .blur(radius: 32)
-                            .opacity(0.48)
-                    }
+                    CoverAmbience(cover: art).id(ObjectIdentifier(art))
+                        .opacity(0.75)
                 }
-                LinearGradient(colors: [.clear, .black.opacity(0.58)], startPoint: .leading, endPoint: .trailing)
+                LinearGradient(colors: [.clear, .black.opacity(0.68)], startPoint: .leading, endPoint: .trailing)
             }
             .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.10), lineWidth: 0.6)
+                .allowsHitTesting(false)
         }
     }
 
     @ViewBuilder private var artwork: some View {
+        if track.artwork != nil {
+            Button { state.onShowArtwork?(false) } label: {
+                cover.overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.5), in: Circle())
+                        .padding(10)
+                }
+                .contentShape(Rectangle())
+                .shadow(color: .black.opacity(0.28), radius: 12, y: 7)
+            }
+            .buttonStyle(NotchPressStyle(scale: 0.98))
+            .accessibilityLabel("Show full-screen artwork")
+            .help("Show full-screen artwork")
+        } else {
+            cover
+        }
+    }
+
+    @ViewBuilder private var cover: some View {
         if let art = track.artwork, track.sourceApp == "YouTube" {
             Image(nsImage: art).resizable().scaledToFill()
                 .frame(width: 218, height: 124)
@@ -129,8 +165,8 @@ struct MediaTabView: View {
             let dur = max(1, state.media.track.duration)
             let pct = max(0, min(1, state.media.liveElapsedTime / dur))
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.14)).frame(height: 5)
-                Capsule().fill(Color.white.opacity(0.92)).frame(width: max(5, geo.size.width * pct), height: 5)
+                Capsule().fill(Color.white.opacity(0.14)).frame(height: 4)
+                Capsule().fill(Color.white.opacity(0.92)).frame(width: max(5, geo.size.width * pct), height: 4)
             }
             .frame(height: 14)
             .contentShape(Rectangle())

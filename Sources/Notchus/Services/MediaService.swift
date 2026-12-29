@@ -18,6 +18,15 @@ struct NowPlayingTrack: Equatable {
     var artwork: NSImage? = nil
     var artworkIdentifier: String = ""
 
+    var positionReported: Bool? = nil
+    var browserName: String? = nil
+    var hasClock: Bool { duration > 0 && positionReported != false }
+
+    var lyricsQuery: LyricsQuery {
+        let label = artist.hasPrefix(sourceApp + " · ") ? "" : artist
+        return LyricsQuery(title: title, artist: label, duration: duration, isVideo: sourceApp.hasPrefix("YouTube"))
+    }
+
     var hasContent: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -25,11 +34,16 @@ struct NowPlayingTrack: Equatable {
     static func == (lhs: NowPlayingTrack, rhs: NowPlayingTrack) -> Bool {
         lhs.title == rhs.title &&
         lhs.artist == rhs.artist &&
+        lhs.browserName == rhs.browserName &&
         lhs.album == rhs.album &&
         lhs.sourceApp == rhs.sourceApp &&
         lhs.duration == rhs.duration &&
+        lhs.hasClock == rhs.hasClock &&
+        lhs.playbackRate == rhs.playbackRate &&
+        lhs.elapsedTime == rhs.elapsedTime &&
         lhs.isPlaying == rhs.isPlaying &&
-        lhs.artworkIdentifier == rhs.artworkIdentifier
+        lhs.artworkIdentifier == rhs.artworkIdentifier &&
+        lhs.artwork === rhs.artwork
     }
 }
 
@@ -37,6 +51,12 @@ struct NowPlayingTrack: Equatable {
 @Observable
 final class MediaService {
     var track = NowPlayingTrack()
+    var showsLyrics = false {
+        didSet {
+            guard showsLyrics != oldValue else { return }
+            if showsLyrics { refreshNowPlaying() }
+        }
+    }
     var liveElapsedTime: Double = 0
     var volume: Float = 0.5
     var isMuted: Bool = false
@@ -166,7 +186,8 @@ final class MediaService {
             playbackRate: playing ? 1.0 : 0.0,
             isPlaying: playing,
             artwork: artworkCache[trackID],
-            artworkIdentifier: trackID
+            artworkIdentifier: trackID,
+            positionReported: info["Playback Position"] != nil
         )
         spotifyTrack = t
         if playing || !track.isPlaying {
@@ -204,7 +225,8 @@ final class MediaService {
             playbackRate: playing ? 1.0 : 0.0,
             isPlaying: playing,
             artwork: nil,
-            artworkIdentifier: "music-\(name)-\(artist)"
+            artworkIdentifier: "music-\(name)-\(artist)",
+            positionReported: false
         )
         appleMusicTrack = t
         if playing || !track.isPlaying {
@@ -252,7 +274,8 @@ final class MediaService {
                                 playbackRate: rate,
                                 isPlaying: rate > 0.01,
                                 artwork: art,
-                                artworkIdentifier: artId
+                                artworkIdentifier: artId,
+                                positionReported: info["kMRMediaRemoteNowPlayingInfoElapsedTime"] != nil
                             )
                         )
                     } else {
@@ -268,10 +291,18 @@ final class MediaService {
     private func refreshFromSanctionedSources(audioRunning: Bool) {
         // 1. Live pushed Spotify / Apple Music playback
         if let sp = spotifyTrack, sp.isPlaying {
+            if showsLyrics && isAutomationAuthorized(bundleID: "com.spotify.client") {
+                fetchSpotifyViaAppleScript(updateFullTrack: true)
+                return
+            }
             applyTrack(sp)
             return
         }
         if let am = appleMusicTrack, am.isPlaying {
+            if showsLyrics && isAutomationAuthorized(bundleID: "com.apple.Music") {
+                fetchMusicPosition(for: am)
+                return
+            }
             applyTrack(am)
             return
         }
@@ -477,10 +508,64 @@ final class MediaService {
         return AEDeterminePermissionToAutomateTarget(&desc, typeWildCard, typeWildCard, prompt)
     }
 
+    private func fetchMusicPosition(for current: NowPlayingTrack) {
+        let source = """
+        tell application "Music"
+            return (name of current track) & "|||" & (player position as string) & "|||" & (player state as string)
+        end tell
+        """
+        scriptQueue.async { [weak self] in
+            let result = NSAppleScript(source: source)?.executeAndReturnError(nil).stringValue ?? ""
+            let parts = result.components(separatedBy: "|||")
+            guard parts.count == 3, parts[0] == current.title, let position = Double(parts[1]) else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.appleMusicTrack?.artworkIdentifier == current.artworkIdentifier else { return }
+                var updated = current
+                updated.timestamp = Date()
+                updated.elapsedTime = position
+                updated.positionReported = true
+                updated.isPlaying = parts[2].lowercased() == "playing"
+                updated.playbackRate = updated.isPlaying ? 1 : 0
+                self.appleMusicTrack = updated
+                self.applyTrack(updated)
+            }
+        }
+    }
+
+    private struct BrowserClock: Decodable {
+        let position, duration, rate: Double
+        let paused: Bool
+        let title, artist: String
+    }
+
+    nonisolated static func browserClockScript(appName: String, isSafari: Bool, enabled: Bool) -> String {
+        guard enabled else { return "on readClock(t)\nreturn \"\"\nend readClock" }
+        let js = """
+        (()=>{if(!/(^|[.])(youtube[.]com|open[.]spotify[.]com)$/.test(location.hostname))return '';
+        const v=document.querySelector('video.html5-main-video,video,audio'), m=navigator.mediaSession?.metadata;
+        if(!v||!Number.isFinite(v.duration)||!v.duration)return '';
+        return JSON.stringify({position:v.currentTime,duration:v.duration,rate:v.playbackRate,paused:v.paused,title:m?.title||'',artist:m?.artist||''})})()
+        """.replacingOccurrences(of: "\n", with: "")
+        let command = isSafari ? "do JavaScript \"\(js)\" in t" : "execute t javascript \"\(js)\""
+        return """
+        on readClock(t)
+            try
+                tell application "\(appName)"
+                    return \(command)
+                end tell
+            end try
+            return ""
+        end readClock
+        """
+    }
+
     private func fetchBrowserYouTubeViaAppleScript(appName: String, shortName: String, isSafari: Bool, audioRunning: Bool) {
         guard !isFetchingScript else { return }
         isFetchingScript = true
 
+        // Only ask for the selected player's clock while the user is reading lyrics.
+        // A browser may disallow Apple Events JavaScript. Keep its title and art in that case.
+        let clock = Self.browserClockScript(appName: appName, isSafari: isSafari, enabled: showsLyrics)
         let scriptSource: String
         if isSafari {
             scriptSource = """
@@ -490,7 +575,7 @@ final class MediaService {
                         set ct to current tab of w
                         set cu to URL of ct
                         if cu contains "youtube.com/watch" or cu contains "youtube.com/shorts" or cu contains "music.youtube.com" then
-                            return (name of ct) & "|||" & cu
+                            return (name of ct) & "|||" & cu & "|||" & my readClock(ct)
                         end if
                     end try
                 end repeat
@@ -498,7 +583,7 @@ final class MediaService {
                     repeat with t in tabs of w
                         set u to URL of t
                         if u contains "youtube.com/watch" or u contains "youtube.com/shorts" or u contains "music.youtube.com" then
-                            return (name of t) & "|||" & u
+                            return (name of t) & "|||" & u & "|||" & my readClock(t)
                         end if
                     end repeat
                 end repeat
@@ -513,7 +598,7 @@ final class MediaService {
                         set atab to active tab of w
                         set au to URL of atab
                         if au contains "youtube.com/watch" or au contains "youtube.com/shorts" or au contains "music.youtube.com" or au contains "open.spotify.com" then
-                            return (title of atab) & "|||" & au
+                            return (title of atab) & "|||" & au & "|||" & my readClock(atab)
                         end if
                     end try
                 end repeat
@@ -521,7 +606,7 @@ final class MediaService {
                     repeat with t in tabs of w
                         set u to URL of t
                         if u contains "youtube.com/watch" or u contains "youtube.com/shorts" or u contains "music.youtube.com" or u contains "open.spotify.com" then
-                            return (title of t) & "|||" & u
+                            return (title of t) & "|||" & u & "|||" & my readClock(t)
                         end if
                     end repeat
                 end repeat
@@ -532,33 +617,36 @@ final class MediaService {
 
         scriptQueue.async { [weak self] in
             var err: NSDictionary?
-            let out = NSAppleScript(source: scriptSource)?.executeAndReturnError(&err).stringValue ?? ""
+            let out = NSAppleScript(source: clock + "\n" + scriptSource)?.executeAndReturnError(&err).stringValue ?? ""
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.isFetchingScript = false
                 let parts = out.components(separatedBy: "|||")
-                if parts.count == 2, !parts[0].isEmpty {
+                if parts.count == 3, !parts[0].isEmpty {
+                    let timing = try? JSONDecoder().decode(BrowserClock.self, from: Data(parts[2].utf8))
                     let title = self.cleanYouTubeWindowTitle(parts[0])
                     let urlStr = parts[1]
                     let isYTMusic = urlStr.contains("music.youtube.com")
                     let isWebSpotify = urlStr.contains("open.spotify.com")
                     let videoID = Self.extractYouTubeVideoID(from: urlStr)
                     let artKey = videoID ?? "yt-\(title)"
-                    let playing = Date().timeIntervalSince(self.lastToggleTimestamp) < 1.2 ? self.track.isPlaying : audioRunning
+                    let fallback = Date().timeIntervalSince(self.lastToggleTimestamp) < 1.2 ? self.track.isPlaying : audioRunning
 
+                    let playing = timing.map { !$0.paused } ?? fallback
                     let source = isWebSpotify ? "Spotify" : (isYTMusic ? "YouTube Music" : "YouTube")
                     let t = NowPlayingTrack(
-                        title: title,
-                        artist: "\(source) · \(shortName)",
+                        title: timing.flatMap { $0.title.isEmpty ? nil : $0.title } ?? title,
+                        artist: timing.flatMap { $0.artist.isEmpty ? nil : $0.artist } ?? "\(source) · \(shortName)",
                         album: "",
                         sourceApp: source,
-                        duration: 0,
-                        elapsedTime: 0,
+                        duration: timing?.duration ?? 0,
+                        elapsedTime: timing?.position ?? 0,
                         timestamp: Date(),
-                        playbackRate: playing ? 1 : 0,
+                        playbackRate: playing ? (timing?.rate ?? 1) : 0,
                         isPlaying: playing,
                         artwork: self.artworkCache[artKey],
-                        artworkIdentifier: artKey
+                        artworkIdentifier: artKey,
+                        browserName: appName
                     )
                     self.applyTrack(t)
 
@@ -577,15 +665,15 @@ final class MediaService {
         let scriptSource = """
         tell application "Spotify"
             if player state is playing or player state is paused then
-                set st to player state as string
-                set nm to name of current track
-                set ar to artist of current track
-                set al to album of current track
-                set aw to artwork url of current track
-                set tid to id of current track
-                set pos to player position as string
-                set dur to (duration of current track) / 1000 as string
-                return st & "|||" & nm & "|||" & ar & "|||" & al & "|||" & aw & "|||" & tid & "|||" & pos & "|||" & dur
+                set playbackStatus to player state as string
+                set songName to name of current track
+                set songArtist to artist of current track
+                set songAlbum to album of current track
+                set coverURL to artwork url of current track
+                set songID to id of current track
+                set elapsedSeconds to player position as string
+                set lengthSeconds to (duration of current track) / 1000 as string
+                return playbackStatus & "|||" & songName & "|||" & songArtist & "|||" & songAlbum & "|||" & coverURL & "|||" & songID & "|||" & elapsedSeconds & "|||" & lengthSeconds
             end if
         end tell
         return ""
@@ -623,7 +711,7 @@ final class MediaService {
                         artworkIdentifier: trackID
                     )
                     self.spotifyTrack = t
-                    if playing || !self.track.hasContent {
+                    if playing || !self.track.hasContent || self.track.artworkIdentifier == trackID {
                         self.applyTrack(t)
                     }
                 }
@@ -677,7 +765,7 @@ final class MediaService {
         }
     }
 
-    private func computedElapsed(for t: NowPlayingTrack) -> Double {
+    func computedElapsed(for t: NowPlayingTrack) -> Double {
         guard t.duration > 0 else { return 0 }
         let base = t.elapsedTime
         if t.isPlaying && t.playbackRate > 0 {
@@ -697,7 +785,9 @@ final class MediaService {
     func togglePlayPause() {
         lastToggleTimestamp = Date()
         _ = sendCommandFn?(2, nil)
-        let nextPlaying = !(track.isPlaying || isAudioActiveOnSystem)
+        let nextPlaying = !(track.hasClock ? track.isPlaying : (track.isPlaying || isAudioActiveOnSystem))
+        track.elapsedTime = computedElapsed(for: track)
+        track.timestamp = Date()
         track.isPlaying = nextPlaying
         track.playbackRate = nextPlaying ? 1 : 0
         isAudioActiveOnSystem = nextPlaying
@@ -721,11 +811,55 @@ final class MediaService {
     }
 
     func seek(to seconds: Double) {
+        guard seconds.isFinite, track.hasClock else { return }
         let clamped = max(0, min(track.duration, seconds))
         liveElapsedTime = clamped
         track.elapsedTime = clamped
         track.timestamp = Date()
-        setElapsedTimeFn?(clamped)
+        if spotifyTrack?.artworkIdentifier == track.artworkIdentifier { spotifyTrack = track }
+        if appleMusicTrack?.artworkIdentifier == track.artworkIdentifier { appleMusicTrack = track }
+
+        let script: String
+        if let name = track.browserName, let browser = supportedBrowsers.first(where: { $0.appName == name }),
+           track.artworkIdentifier.range(of: "^[A-Za-z0-9_-]{11}$", options: .regularExpression) != nil,
+           isAutomationAuthorized(bundleID: browser.bundleID) {
+            script = Self.videoSeekScript(appName: name, isSafari: browser.isSafari,
+                                          videoID: track.artworkIdentifier, seconds: clamped)
+        } else if track.browserName == nil, track.sourceApp == "Spotify", isAutomationAuthorized(bundleID: "com.spotify.client") {
+            script = "tell application \"Spotify\" to set player position to \(clamped)"
+        } else if track.sourceApp == "Music", isAutomationAuthorized(bundleID: "com.apple.Music") {
+            script = "tell application \"Music\" to set player position to \(clamped)"
+        } else {
+            setElapsedTimeFn?(clamped)
+            return
+        }
+        scriptQueue.async {
+            NSAppleScript(source: script)?.executeAndReturnError(nil)
+        }
+    }
+
+    // Recheck the video in the tab at click time in case the user navigated away.
+    private nonisolated static func videoSeekScript(appName: String, isSafari: Bool, videoID: String, seconds: Double) -> String {
+        let js = """
+        (()=>{const u=new URL(location.href),v=document.querySelector('video.html5-main-video,video');
+        if(v&&/(^|[.])youtube[.]com$/.test(u.hostname)&&(u.searchParams.get('v')==='\(videoID)'||u.pathname==='/shorts/\(videoID)')){
+        v.currentTime=\(seconds);return true}return false})()
+        """.replacingOccurrences(of: "\n", with: "")
+        let command = isSafari ? "do JavaScript \"\(js)\" in t" : "execute t javascript \"\(js)\""
+        return """
+        tell application "\(appName)"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    try
+                        if URL of t contains "\(videoID)" then
+                            set changedVideo to \(command)
+                            if changedVideo is true then return
+                        end if
+                    end try
+                end repeat
+            end repeat
+        end tell
+        """
     }
 
     // MARK: - CoreAudio System Output Volume & Active Playback Detection

@@ -47,11 +47,12 @@ const chapters = [
     ),
     body: (
       <>
-        See live track details from Spotify and Apple Music, or the title and HD thumbnail of a YouTube set
-        twelve tabs deep. Skip a track or adjust CoreAudio volume from the same spot.
+        See live track details from Spotify, Apple Music, or YouTube. Click the artwork for a full-screen
+        depth wallpaper with a lock-screen clock, or open synced lyrics that follow playback and seek on
+        click.
       </>
     ),
-    note: <>The artwork casts a soft wash of color across the deck and settles back when you pause.</>,
+    note: <>On-device Vision separates foreground subjects for subtle cursor parallax, with LRCLIB lyrics built in.</>,
   },
   {
     mode: 'agents',
@@ -138,11 +139,11 @@ const chapters = [
     ),
     body: (
       <>
-        Set hardware brightness, switch on Night Shift, and reach TUCK alongside your running and installed
-        menu bar apps.
+        Set hardware brightness, switch on Night Shift, reach TUCK and menu bar apps, or open System to
+        check battery trends, an app-colored RAM grid, and storage cleanup for Downloads and screenshots.
       </>
     ),
-    note: <>Quick Lookup searches apps, desktops, T3 threads, and commands in one pass.</>,
+    note: <>Battery flags unusual drain and 14-day uptime; Quick Lookup searches apps, Spaces, and T3 threads.</>,
   },
 ] as const
 

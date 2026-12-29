@@ -98,6 +98,18 @@ struct QuickSearchView: View {
 
         // 4. Built-in Quick Commands
         let actions: [(String, String, String, () -> Void)] = [
+            ("System · Battery", "Charge history, drain and uptime", "battery.75percent", {
+                state.systemMetric = .battery
+                state.selectTab(.system)
+            }),
+            ("System · RAM", "Live memory by app", "memorychip", {
+                state.systemMetric = .memory
+                state.selectTab(.system)
+            }),
+            ("System · Storage", "Startup disk, downloads, folders and screenshots", "internaldrive", {
+                state.systemMetric = .storage
+                state.selectTab(.system)
+            }),
             ("Start 5m Timer", "Launch countdown timer in chronograph view", "timer", {
                 state.clock.subMode = .timer
                 state.clock.setTimerPreset(minutes: 5, label: "5m Timer")
