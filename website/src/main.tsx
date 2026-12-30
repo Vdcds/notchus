@@ -20,7 +20,7 @@ import { Features } from './Features'
 import './style.css'
 
 const repository = 'https://github.com/Vdcds/notchus'
-const version = '1.13'
+const version = '1.14'
 const tag = 'v' + version + '.0'
 const download = `${repository}/releases/download/${tag}/Notchus-${version}-macOS-arm64.zip`
 const commands = `git clone --branch ${tag} ${repository}.git

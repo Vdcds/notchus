@@ -1,12 +1,20 @@
-# Notchus v1.13
+# Notchus v1.14
 
 A native SwiftUI command center for your MacBook notch.
 
-[Try the interactive demo](https://notchus.site/) · [Download for Apple Silicon](https://github.com/Vdcds/notchus/releases/download/v1.13.0/Notchus-1.13-macOS-arm64.zip) · [Release notes](https://github.com/Vdcds/notchus/releases/tag/v1.13.0)
+[Try the interactive demo](https://notchus.site/) · [Download for Apple Silicon](https://github.com/Vdcds/notchus/releases/download/v1.14.0/Notchus-1.14-macOS-arm64.zip) · [Release notes](https://github.com/Vdcds/notchus/releases/tag/v1.14.0)
 
 Requires macOS 15 or later. The ZIP contains an ad-hoc signed app without Apple notarization. macOS may block it. You can also build from source with Swift 6 and the macOS SDK.
 
-## What's new in 1.13
+## What's new in 1.14
+
+- **Clean Mode (Free, built right into the notch)**: Open **All tools → Clean Mac** or **System → Clean** to set a timer (30s–15m) and clean your Mac safely without paying for separate utilities:
+  - **Display**: Blacks out every connected display to pure `#000000` (auto-hiding the HUD after 2.6s) so dust, streaks, and fingerprints jump out clearly on glossy glass.
+  - **Keyboard**: Locks all keypresses and media keys globally via `CGEventTap` while keeping your screen usable, with a live **Keyboard Locked** notch pill showing the countdown and blocked-key counter.
+  - **Whole Mac**: Combines pitch-black screens across all displays with full keyboard and trackpad click/scroll blocking.
+  - **Safe early wake**: Hold **Esc** for 1.5s or press & hold **Hold to Unlock** anytime to wake up mid-clean — brief cloth swipes never unlock by mistake.
+
+## Previous highlights (1.13)
 
 - **Universal Drop Workbench (100% local)**: Drag any file toward your MacBook notch — even when collapsed — to wake the Drop workbench with instant, file-aware local tools. Hold **⌥ Option** while dropping to batch files together.
   - **Excel / CSV / TSV**: Native `.xlsx` ↔ CSV, JSON, GitHub Markdown table, styled multi-page PDF, deduplicate rows, and transpose.

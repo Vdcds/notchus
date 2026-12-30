@@ -4,6 +4,7 @@ enum SystemMetric: String, CaseIterable {
     case battery = "Battery"
     case memory = "RAM"
     case storage = "Storage"
+    case clean = "Clean"
 
     var bytesPerGB: Double { self == .memory ? 1_073_741_824 : 1_000_000_000 }
 
@@ -12,6 +13,7 @@ enum SystemMetric: String, CaseIterable {
         case .battery: NotchTheme.accent
         case .memory: Color(red: 0.49, green: 0.76, blue: 1)
         case .storage: Color(red: 0.81, green: 0.69, blue: 1)
+        case .clean: NotchTheme.amber
         }
     }
 
@@ -20,6 +22,7 @@ enum SystemMetric: String, CaseIterable {
         case .battery: "battery.75percent"
         case .memory: "memorychip"
         case .storage: "internaldrive"
+        case .clean: "sparkles"
         }
     }
 }
@@ -27,6 +30,7 @@ enum SystemMetric: String, CaseIterable {
 struct SystemTabView: View {
     let service: BatteryService
     let usage: SystemUsage
+    let cleanMode: CleanModeService
     @Binding var selected: SystemMetric
     @State private var browser: StorageSection?
     @Namespace private var selection
@@ -70,6 +74,8 @@ struct SystemTabView: View {
                             Text(usage.current == nil ? "Reading storage…" : "Startup disk unavailable")
                                 .foregroundStyle(NotchTheme.secondaryText)
                         }
+                    case .clean:
+                        CleanModeView(service: cleanMode)
                     }
                 }
                 .id(selected)
@@ -95,6 +101,20 @@ struct SystemTabView: View {
                     browse(.files, symbol: "arrow.down.circle.fill", title: "Downloads", caption: "Largest files and folders")
                     browse(.screenshots, symbol: "photo.on.rectangle.angled", title: "Screenshots", caption: "Browse captures")
                 }.frame(height: 46)
+            } else if selected == .clean {
+                HStack(spacing: 10) {
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(NotchTheme.accent)
+                    Text("Display blacks out every screen so dust & streaks stand out. Keyboard & Whole Mac block stray input — hold Esc 1.5s or Unlock anytime.")
+                        .font(.system(size: 10.8, weight: .medium))
+                        .foregroundStyle(NotchTheme.secondaryText)
+                        .lineLimit(2)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 46)
+                .background(NotchTheme.softSurface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             } else {
                 BatteryInsights(uptime: service.uptime, drain: service.drain, reading: service.reading,
                                 change: service.reading.flatMap { service.history.recentChange(level: $0.level, now: Date()) })
@@ -132,6 +152,12 @@ struct SystemTabView: View {
 
     private func details(_ metric: SystemMetric) -> (value: String, caption: String) {
         let unavailable = ("—", "Reading unavailable")
+        if metric == .clean {
+            if cleanMode.isActive {
+                return (cleanMode.formattedRemaining, "\(cleanMode.activeTarget?.title ?? "Mac") locked")
+            }
+            return (cleanMode.formattedSelectedDuration, "Screen & key lock")
+        }
         if metric == .battery {
             guard let reading = service.reading else {
                 if let last = service.history.samples.last, (0..<3600).contains(Date().timeIntervalSince(last.date)) {

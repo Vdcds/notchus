@@ -13,7 +13,7 @@ struct NotchRootView: View {
     private var topEarRadius: CGFloat {
         switch state.mode {
         case .collapsed: return state.hasLiveAmbientActivity ? 9 : 6
-        case .peekingSpaces, .notifyingAlert, .dictating: return 12
+        case .peekingSpaces, .notifyingAlert, .dictating, .cleaning: return 12
         case .expanded: return 15
         }
     }
@@ -21,7 +21,7 @@ struct NotchRootView: View {
     private var bottomCornerRadius: CGFloat {
         switch state.mode {
         case .collapsed: return state.hasLiveAmbientActivity ? 11 : 10
-        case .peekingSpaces, .notifyingAlert, .dictating: return 21
+        case .peekingSpaces, .notifyingAlert, .dictating, .cleaning: return 21
         case .expanded: return 31
         }
     }
@@ -33,6 +33,8 @@ struct NotchRootView: View {
         switch state.mode {
         case .dictating:
             return NotchTheme.coral.opacity(0.42)
+        case .cleaning:
+            return NotchTheme.accent.opacity(0.55)
         case .notifyingAlert:
             return alertAccentColor.opacity(0.45)
         case .expanded:
@@ -126,6 +128,9 @@ struct NotchRootView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
         case .dictating:
             liveDictationPillContent
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+        case .cleaning:
+            liveKeyboardCleanPillContent
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
         case .expanded:
             expandedCommandCenter
@@ -437,6 +442,78 @@ struct NotchRootView: View {
         }
     }
 
+    // MARK: - Live Keyboard Clean Shield Pill
+
+    private var liveKeyboardCleanPillContent: some View {
+        let clean = state.cleanMode
+        return VStack(spacing: 0) {
+            HStack {
+                HStack(spacing: 6) {
+                    PulsingDot(color: NotchTheme.accent, size: 5.5)
+                    Text("Keyboard Locked")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(NotchTheme.accent)
+                }
+                .padding(.leading, 22)
+
+                Spacer()
+
+                Text(clean.isHoldingEsc ? "Keep holding Esc…" : "Hold Esc 1.5s to wake")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(clean.isHoldingEsc ? NotchTheme.accent : NotchTheme.subtleText)
+                    .padding(.trailing, 20)
+            }
+            .frame(height: max(30, state.geometry.physicalNotchHeight))
+
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "keyboard.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(NotchTheme.accent)
+                    Text(clean.formattedRemaining)
+                        .font(.system(size: 18, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText(countsDown: true))
+                }
+
+                if clean.blockedEventsCount > 0 {
+                    Text("\(clean.blockedEventsCount) blocked")
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(NotchTheme.amber)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(NotchTheme.amber.opacity(0.14), in: Capsule())
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    clean.extendActiveTimer(by: 30)
+                } label: {
+                    Text("+30s")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.88))
+                        .padding(.horizontal, 9)
+                        .frame(height: 26)
+                        .background(Color.white.opacity(0.10), in: Capsule())
+                }
+                .buttonStyle(NotchPressStyle())
+
+                HoldToUnlockButton(
+                    progress: clean.unlockHoldProgress,
+                    compact: true,
+                    onPressChanged: { pressing in
+                        if pressing { clean.beginButtonUnlockHold() }
+                        else { clean.cancelButtonUnlockHold() }
+                    }
+                )
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+            .padding(.bottom, 13)
+        }
+    }
+
     // MARK: - Live Global Dictation Pill
 
     private var liveDictationPillContent: some View {
@@ -656,7 +733,7 @@ struct NotchRootView: View {
         case .tray:
             TrayMonitorsTabView(state: state)
         case .system:
-            SystemTabView(service: state.battery, usage: state.systemUsage, selected: $state.systemMetric)
+            SystemTabView(service: state.battery, usage: state.systemUsage, cleanMode: state.cleanMode, selected: $state.systemMetric)
         }
     }
 

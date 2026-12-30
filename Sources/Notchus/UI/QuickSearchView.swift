@@ -109,6 +109,21 @@ struct QuickSearchView: View {
                 state.selectTab(.drop)
                 state.fileDrop.pasteFromClipboard()
             }),
+            ("Clean Mac · Display (Black Screen)", "Black out every display to spot dust & smudges", "display", {
+                state.cleanMode.selectedTarget = .display
+                state.systemMetric = .clean
+                state.selectTab(.system)
+            }),
+            ("Clean Mac · Keyboard Lock", "Block all keypresses while wiping your keyboard", "keyboard.fill", {
+                state.cleanMode.selectedTarget = .keyboard
+                state.systemMetric = .clean
+                state.selectTab(.system)
+            }),
+            ("Clean Mac · Whole Mac Lock", "Black screen + full keyboard & trackpad lock", "laptopcomputer", {
+                state.cleanMode.selectedTarget = .wholeMac
+                state.systemMetric = .clean
+                state.selectTab(.system)
+            }),
             ("System · Battery", "Charge history, drain and uptime", "battery.75percent", {
                 state.systemMetric = .battery
                 state.selectTab(.system)

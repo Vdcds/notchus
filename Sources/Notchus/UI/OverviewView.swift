@@ -187,12 +187,12 @@ struct OverviewView: View {
                 ForEach([NotchTab.spaces, .teleprompter, .tray]) { tab in
                     tool(tab.symbol, tab.title) { state.selectTab(tab) }
                 }
+                tool("sparkles", "Clean Mac") {
+                    state.systemMetric = .clean
+                    state.selectTab(.system)
+                }
                 tool("mic", "Dictate") { state.toggleDictation() }
                 tool("gearshape", "Settings") { state.showSettings = true }
-                tool("doc.on.clipboard", "Paste") {
-                    state.selectTab(.drop)
-                    state.fileDrop.pasteFromClipboard()
-                }
             }
         }
         .padding(6)

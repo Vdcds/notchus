@@ -1,4 +1,4 @@
-# Notchus v1.13 website
+# Notchus v1.14 website
 
 A static React and TypeScript site built with Vite. Run these commands in `website/` with Node.js 26 and npm.
 

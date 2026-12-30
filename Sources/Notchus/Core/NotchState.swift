@@ -7,6 +7,7 @@ enum NotchMode: Equatable {
     case peekingSpaces
     case notifyingAlert
     case dictating
+    case cleaning
     case expanded
 }
 
@@ -122,9 +123,11 @@ final class NotchState {
     let todos: TodosService
     let calendar: CalendarService
     let fileDrop: FileDropService
+    let cleanMode: CleanModeService
 
     @ObservationIgnored var onNeedsKeyFocusChanged: ((Bool) -> Void)?
     @ObservationIgnored var onShowArtwork: ((_ showLyrics: Bool) -> Void)?
+    @ObservationIgnored var onCleanStateChanged: ((_ isActive: Bool, _ target: CleanModeTarget?) -> Void)?
 
     @ObservationIgnored private var peekDismissTask: Task<Void, Never>?
     @ObservationIgnored private var dictationDismissTask: Task<Void, Never>?
@@ -149,6 +152,35 @@ final class NotchState {
         self.todos = TodosService()
         self.calendar = CalendarService()
         self.fileDrop = FileDropService()
+        self.cleanMode = CleanModeService()
+
+        self.cleanMode.onStateChanged = { [weak self] isActive, target in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if isActive, let target {
+                    self.peekDismissTask?.cancel()
+                    self.alertDismissTask?.cancel()
+                    if target.blacksOutDisplay {
+                        self.isPinned = false
+                        self.collapse(force: true)
+                    } else {
+                        self.isSearching = false
+                        self.showSettings = false
+                        withAnimation(NotchMotion.morph) {
+                            self.mode = .cleaning
+                        }
+                    }
+                    self.onCleanStateChanged?(true, target)
+                } else {
+                    if self.mode == .cleaning {
+                        withAnimation(NotchMotion.collapse) {
+                            self.mode = .collapsed
+                        }
+                    }
+                    self.onCleanStateChanged?(false, target)
+                }
+            }
+        }
 
         self.calendar.onMeetingSoon = { [weak self] meeting in
             Task { @MainActor [weak self] in
@@ -257,7 +289,7 @@ final class NotchState {
     }
 
     var hasLiveAmbientActivity: Bool {
-        if dictation.isRecording || clock.hasActiveClockForWings || !limitNotices.isEmpty || fileDrop.isProcessing { return true }
+        if dictation.isRecording || clock.hasActiveClockForWings || !limitNotices.isEmpty || fileDrop.isProcessing || cleanMode.isActive { return true }
         guard showAmbientWings else { return false }
         return media.track.isPlaying
             || media.isAudioActiveOnSystem
@@ -315,6 +347,12 @@ final class NotchState {
             return CGSize(
                 width: 492,
                 height: geometry.physicalNotchHeight + 74
+            )
+
+        case .cleaning:
+            return CGSize(
+                width: 468,
+                height: geometry.physicalNotchHeight + 62
             )
 
         case .expanded:
@@ -415,7 +453,7 @@ final class NotchState {
     }
 
     func collapse(force: Bool = false) {
-        if dictation.isRecording && !force {
+        if (dictation.isRecording || cleanMode.isActive) && !force {
             return
         }
         if !force && (isPinned || isInteractingWithControl || isSearching || teleprompter.isPlaying || teleprompter.isEditing || todos.isAddingNew || fileDrop.isDragTargeted || fileDrop.isProcessing) {

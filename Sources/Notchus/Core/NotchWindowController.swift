@@ -85,6 +85,7 @@ final class NotchWindowController {
     let state: NotchState
     private let panel: NotchPanel
     private var artworkPanel: ArtworkPanel?
+    private let cleanBlackout = CleanBlackoutController()
     private let hostingView: NSHostingView<NotchRootView>
 
     private var globalMouseMoveMonitor: Any?
@@ -186,6 +187,29 @@ final class NotchWindowController {
         observeScreenChanges()
 
         state.onShowArtwork = { [weak self] in self?.showArtwork(lyrics: $0) }
+        state.onCleanStateChanged = { [weak self] active, target in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if active, let target {
+                    self.artworkPanel?.dismiss()
+                    self.hoverOpenTask?.cancel()
+                    self.hoverOpenTask = nil
+                    self.hoverCloseTask?.cancel()
+                    self.hoverCloseTask = nil
+                    if target.blacksOutDisplay {
+                        self.panel.ignoresMouseEvents = true
+                        self.cleanBlackout.present(service: self.state.cleanMode)
+                    } else {
+                        self.cleanBlackout.dismiss()
+                        self.panel.ignoresMouseEvents = false
+                        self.panel.orderFrontRegardless()
+                    }
+                } else {
+                    self.cleanBlackout.dismiss()
+                    self.handlePointerMove(at: NSEvent.mouseLocation)
+                }
+            }
+        }
         state.onNeedsKeyFocusChanged = { [weak self] wantsFocus in
             Task { @MainActor [weak self] in
                 self?.setKeyFocus(wantsFocus)
@@ -319,7 +343,7 @@ final class NotchWindowController {
     }
 
     private func handleExternalDragMove(at mousePoint: NSPoint) {
-        guard artworkPanel == nil, state.mode != .dictating else { return }
+        guard artworkPanel == nil, !cleanBlackout.isPresented, state.mode != .dictating, state.mode != .cleaning else { return }
         let dragPB = NSPasteboard(name: .drag)
         let currentChange = dragPB.changeCount
         if currentChange != lastObservedDragChangeCount {
@@ -350,7 +374,7 @@ final class NotchWindowController {
     }
 
     private func handlePointerMove(at mousePoint: NSPoint) {
-        guard artworkPanel == nil else { return }
+        guard artworkPanel == nil, !cleanBlackout.isPresented else { return }
         let geom = state.geometry
         let currentSize = state.currentSurfaceSize
         let surfaceRect = geom.surfaceScreenRect(width: currentSize.width, height: currentSize.height, padding: 10)
@@ -363,6 +387,7 @@ final class NotchWindowController {
         let shouldAcceptMouse = state.fileDrop.isDragTargeted
             || (state.mode == .expanded && insideSurface)
             || (state.mode == .dictating && insideSurface)
+            || (state.mode == .cleaning && insideSurface)
             || (state.mode == .notifyingAlert && insideSurface)
             || (state.mode == .peekingSpaces && insideSurface)
             || (state.mode == .collapsed && state.hasLiveAmbientActivity && insideSurface)
@@ -380,7 +405,7 @@ final class NotchWindowController {
         syncKeyFocus()
 
         switch state.mode {
-        case .dictating:
+        case .dictating, .cleaning:
             hoverOpenTask?.cancel()
             hoverOpenTask = nil
             hoverCloseTask?.cancel()
