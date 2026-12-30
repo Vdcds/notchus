@@ -14,6 +14,72 @@ final class NotchPanel: NSPanel {
     }
 }
 
+final class NotchDropContainerView: NSView {
+    var onDragEntered: (() -> Void)?
+    var onDragExited: (() -> Void)?
+    var onDropURLs: (([URL], Bool) -> Void)?
+    var onDropImageData: ((Data) -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        registerForDraggedTypes([.fileURL, .png, .tiff])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private func extractFileURLs(from pb: NSPasteboard) -> [URL] {
+        (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+    }
+
+    private func canAccept(_ sender: NSDraggingInfo) -> Bool {
+        // Ignore drags originating inside the notch itself (e.g. dragging a screenshot or output file out).
+        guard sender.draggingSource == nil else { return false }
+        let pb = sender.draggingPasteboard
+        if !extractFileURLs(from: pb).isEmpty { return true }
+        return pb.data(forType: .png) != nil || pb.data(forType: .tiff) != nil
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard canAccept(sender) else { return [] }
+        onDragEntered?()
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard canAccept(sender) else { return [] }
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        onDragExited?()
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        onDragExited?()
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard sender.draggingSource == nil else { return false }
+        let pb = sender.draggingPasteboard
+        let append = NSEvent.modifierFlags.contains(.option)
+        let urls = extractFileURLs(from: pb)
+        if !urls.isEmpty {
+            onDropURLs?(urls, append)
+            return true
+        }
+        if let png = pb.data(forType: .png) {
+            onDropImageData?(png)
+            return true
+        }
+        if let tiff = pb.data(forType: .tiff) {
+            onDropImageData?(tiff)
+            return true
+        }
+        onDragExited?()
+        return false
+    }
+}
+
 @MainActor
 final class NotchWindowController {
     let state: NotchState
@@ -24,6 +90,7 @@ final class NotchWindowController {
     private var globalMouseMoveMonitor: Any?
     private var localMouseMoveMonitor: Any?
     private var globalMouseDownMonitor: Any?
+    private var globalMouseUpMonitor: Any?
     private var localKeyMonitor: Any?
     private var screenObserver: NSObjectProtocol?
     private var toggleHotKeyRef: EventHotKeyRef?
@@ -32,6 +99,8 @@ final class NotchWindowController {
 
     private var hoverOpenTask: Task<Void, Never>?
     private var hoverCloseTask: Task<Void, Never>?
+    private var lastObservedDragChangeCount: Int = NSPasteboard(name: .drag).changeCount
+    private var externalFileDragActive: Bool = false
 
     init(state: NotchState) {
         self.state = state
@@ -68,9 +137,49 @@ final class NotchWindowController {
         hosting.wantsLayer = true
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
 
-        panel.contentView = hosting
+        let container = NotchDropContainerView(frame: NSRect(origin: .zero, size: initialGeom.hostPanelFrame.size))
+        container.autoresizingMask = [.width, .height]
+        container.wantsLayer = true
+        container.layer?.backgroundColor = NSColor.clear.cgColor
+        container.addSubview(hosting)
+
+        panel.contentView = container
         self.panel = panel
         self.hostingView = hosting
+
+        container.onDragEntered = { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.hoverCloseTask?.cancel()
+                self.hoverCloseTask = nil
+                self.state.beginFileDragHover()
+                self.panel.ignoresMouseEvents = false
+                self.panel.orderFrontRegardless()
+            }
+        }
+        container.onDragExited = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.state.endFileDragHover()
+            }
+        }
+        container.onDropURLs = { [weak self] urls, append in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.externalFileDragActive = false
+                self.state.handleDroppedFiles(urls, append: append)
+                self.panel.ignoresMouseEvents = false
+                self.panel.orderFrontRegardless()
+            }
+        }
+        container.onDropImageData = { [weak self] data in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.externalFileDragActive = false
+                self.state.handleDroppedImageData(data)
+                self.panel.ignoresMouseEvents = false
+                self.panel.orderFrontRegardless()
+            }
+        }
 
         setupMonitors()
         registerGlobalHotKeys()
@@ -88,6 +197,7 @@ final class NotchWindowController {
         if let m = globalMouseMoveMonitor { NSEvent.removeMonitor(m) }
         if let m = localMouseMoveMonitor { NSEvent.removeMonitor(m) }
         if let m = globalMouseDownMonitor { NSEvent.removeMonitor(m) }
+        if let m = globalMouseUpMonitor { NSEvent.removeMonitor(m) }
         if let m = localKeyMonitor { NSEvent.removeMonitor(m) }
         if let obs = screenObserver { NotificationCenter.default.removeObserver(obs) }
         if let hk = toggleHotKeyRef { UnregisterEventHotKey(hk) }
@@ -140,9 +250,13 @@ final class NotchWindowController {
     }
 
     private func setupMonitors() {
-        globalMouseMoveMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
+        globalMouseMoveMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
             let loc = NSEvent.mouseLocation
+            let isDragEvent = event.type == .leftMouseDragged
             Task { @MainActor [weak self] in
+                if isDragEvent {
+                    self?.handleExternalDragMove(at: loc)
+                }
                 self?.handlePointerMove(at: loc)
             }
         }
@@ -159,6 +273,14 @@ final class NotchWindowController {
             let loc = NSEvent.mouseLocation
             Task { @MainActor [weak self] in
                 self?.handleGlobalClick(at: loc)
+            }
+        }
+
+        globalMouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.externalFileDragActive = false
+                self.state.endFileDragHover()
             }
         }
 
@@ -196,6 +318,37 @@ final class NotchWindowController {
         }
     }
 
+    private func handleExternalDragMove(at mousePoint: NSPoint) {
+        guard artworkPanel == nil, state.mode != .dictating else { return }
+        let dragPB = NSPasteboard(name: .drag)
+        let currentChange = dragPB.changeCount
+        if currentChange != lastObservedDragChangeCount {
+            lastObservedDragChangeCount = currentChange
+            let types = Set(dragPB.types ?? [])
+            externalFileDragActive = types.contains(.fileURL) || types.contains(.png) || types.contains(.tiff)
+        }
+        guard externalFileDragActive else { return }
+
+        let geom = state.geometry
+        let currentSize = state.currentSurfaceSize
+        let inDropWake = geom.dropWakeTriggerRect.contains(mousePoint)
+        let inExpandedSurface = state.mode == .expanded && geom.surfaceScreenRect(
+            width: currentSize.width,
+            height: currentSize.height,
+            padding: 16
+        ).contains(mousePoint)
+
+        if inDropWake || inExpandedSurface {
+            hoverOpenTask?.cancel()
+            hoverOpenTask = nil
+            hoverCloseTask?.cancel()
+            hoverCloseTask = nil
+            state.beginFileDragHover()
+            panel.ignoresMouseEvents = false
+            panel.orderFrontRegardless()
+        }
+    }
+
     private func handlePointerMove(at mousePoint: NSPoint) {
         guard artworkPanel == nil else { return }
         let geom = state.geometry
@@ -207,7 +360,8 @@ final class NotchWindowController {
         let insideTrigger = triggerRect.contains(mousePoint)
 
         // Capture pointer events ONLY when hovering over the visible notch surface
-        let shouldAcceptMouse = (state.mode == .expanded && insideSurface)
+        let shouldAcceptMouse = state.fileDrop.isDragTargeted
+            || (state.mode == .expanded && insideSurface)
             || (state.mode == .dictating && insideSurface)
             || (state.mode == .notifyingAlert && insideSurface)
             || (state.mode == .peekingSpaces && insideSurface)
@@ -279,6 +433,8 @@ final class NotchWindowController {
                 && !state.teleprompter.isPlaying
                 && !state.teleprompter.isEditing
                 && !state.todos.isAddingNew
+                && !state.fileDrop.isDragTargeted
+                && !state.fileDrop.isProcessing
                 && hoverCloseTask == nil {
                     hoverCloseTask = Task { [weak self] in
                         try? await Task.sleep(nanoseconds: 300_000_000)
@@ -298,7 +454,9 @@ final class NotchWindowController {
                                 && !self.state.isSearching
                                 && !self.state.teleprompter.isPlaying
                                 && !self.state.teleprompter.isEditing
-                                && !self.state.todos.isAddingNew {
+                                && !self.state.todos.isAddingNew
+                                && !self.state.fileDrop.isDragTargeted
+                                && !self.state.fileDrop.isProcessing {
                                 self.state.collapse()
                                 self.panel.ignoresMouseEvents = true
                                 self.syncKeyFocus()

@@ -30,6 +30,7 @@ struct NotchAlertBanner: Equatable {
 
 enum NotchTab: String, CaseIterable, Identifiable {
     case overview
+    case drop
     case media
     case agents
     case clock
@@ -44,6 +45,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .overview: return "Home"
+        case .drop: return "Drop"
         case .media: return "Media"
         case .agents: return "Agents"
         case .clock: return "Clock"
@@ -58,6 +60,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .overview: return "square.grid.2x2.fill"
+        case .drop: return "tray.and.arrow.down.fill"
         case .media: return "music.note"
         case .agents: return "cpu"
         case .clock: return "timer"
@@ -118,6 +121,7 @@ final class NotchState {
     let clock: TimerStopwatchService
     let todos: TodosService
     let calendar: CalendarService
+    let fileDrop: FileDropService
 
     @ObservationIgnored var onNeedsKeyFocusChanged: ((Bool) -> Void)?
     @ObservationIgnored var onShowArtwork: ((_ showLyrics: Bool) -> Void)?
@@ -144,6 +148,7 @@ final class NotchState {
         self.clock = TimerStopwatchService()
         self.todos = TodosService()
         self.calendar = CalendarService()
+        self.fileDrop = FileDropService()
 
         self.calendar.onMeetingSoon = { [weak self] meeting in
             Task { @MainActor [weak self] in
@@ -252,7 +257,7 @@ final class NotchState {
     }
 
     var hasLiveAmbientActivity: Bool {
-        if dictation.isRecording || clock.hasActiveClockForWings || !limitNotices.isEmpty { return true }
+        if dictation.isRecording || clock.hasActiveClockForWings || !limitNotices.isEmpty || fileDrop.isProcessing { return true }
         guard showAmbientWings else { return false }
         return media.track.isPlaying
             || media.isAudioActiveOnSystem
@@ -320,6 +325,9 @@ final class NotchState {
             if usesCompactPrompt {
                 return CGSize(width: 530, height: 174 + extra)
             }
+            if !showSettings && !isSearching && activeTab == .drop {
+                return CGSize(width: NotchGeometry.expandedWidth, height: NotchGeometry.dropExpandedHeight + extra)
+            }
             return CGSize(width: NotchGeometry.expandedWidth, height: NotchGeometry.expandedHeight + extra)
         }
     }
@@ -342,6 +350,57 @@ final class NotchState {
         }
         showSettings = false
         activeTab = tab
+        if tab == .drop {
+            fileDrop.refreshRecentScreenshots()
+        }
+    }
+
+    func beginFileDragHover() {
+        peekDismissTask?.cancel()
+        dictationDismissTask?.cancel()
+        alertDismissTask?.cancel()
+        showSettings = false
+        if isSearching { closeSearch() }
+        fileDrop.isDragTargeted = true
+        if mode != .expanded || activeTab != .drop {
+            withAnimation(NotchMotion.morph) {
+                activeTab = .drop
+                mode = .expanded
+            }
+            fileDrop.refreshRecentScreenshots()
+        }
+    }
+
+    func endFileDragHover() {
+        if fileDrop.isDragTargeted {
+            fileDrop.isDragTargeted = false
+        }
+    }
+
+    func handleDroppedFiles(_ urls: [URL], append: Bool = false) {
+        fileDrop.isDragTargeted = false
+        showSettings = false
+        if isSearching { closeSearch() }
+        fileDrop.stageDroppedURLs(urls, append: append)
+        if mode != .expanded || activeTab != .drop {
+            withAnimation(NotchMotion.morph) {
+                activeTab = .drop
+                mode = .expanded
+            }
+        }
+    }
+
+    func handleDroppedImageData(_ data: Data) {
+        fileDrop.isDragTargeted = false
+        showSettings = false
+        if isSearching { closeSearch() }
+        fileDrop.stageImageData(data)
+        if mode != .expanded || activeTab != .drop {
+            withAnimation(NotchMotion.morph) {
+                activeTab = .drop
+                mode = .expanded
+            }
+        }
     }
 
     func expand(tab: NotchTab? = nil) {
@@ -359,7 +418,7 @@ final class NotchState {
         if dictation.isRecording && !force {
             return
         }
-        if !force && (isPinned || isInteractingWithControl || isSearching || teleprompter.isPlaying || teleprompter.isEditing || todos.isAddingNew) {
+        if !force && (isPinned || isInteractingWithControl || isSearching || teleprompter.isPlaying || teleprompter.isEditing || todos.isAddingNew || fileDrop.isDragTargeted || fileDrop.isProcessing) {
             return
         }
         peekDismissTask?.cancel()
@@ -598,5 +657,8 @@ final class NotchState {
         t3Code.refresh()
         displays.refreshBrightnessValues()
         menuBarApps.refreshRunningApps()
+        if activeTab == .drop {
+            fileDrop.refreshRecentScreenshots()
+        }
     }
 }

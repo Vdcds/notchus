@@ -8,10 +8,11 @@ struct NotchGeometry: Equatable {
     let physicalNotchHeight: CGFloat
 
     static let panelMaxWidth: CGFloat = 708
-    static let panelMaxHeight: CGFloat = 368
+    static let panelMaxHeight: CGFloat = 416
 
     static let expandedWidth: CGFloat = 642
     static let expandedHeight: CGFloat = 312
+    static let dropExpandedHeight: CGFloat = 342
     static let toolbarHeight: CGFloat = 38
 
     /// Top-center x coordinate of the screen
@@ -39,6 +40,19 @@ struct NotchGeometry: Equatable {
     var hoverTriggerRect: CGRect {
         let width = max(physicalNotchWidth + 44, 224)
         let height = max(physicalNotchHeight + 6, 36)
+        return CGRect(
+            x: centerX - width / 2,
+            y: topY - height,
+            width: width,
+            height: height
+        )
+    }
+
+    /// Generous top-center screen-space rect for waking the notch while dragging files toward it.
+    /// Clamped vertically to `topY` so stacked displays never falsely wake across the border.
+    var dropWakeTriggerRect: CGRect {
+        let width = max(physicalNotchWidth + 210, 400)
+        let height = max(physicalNotchHeight + 42, 74)
         return CGRect(
             x: centerX - width / 2,
             y: topY - height,

@@ -102,6 +102,13 @@ struct QuickSearchView: View {
 
         // 4. Built-in Quick Commands
         let actions: [(String, String, String, () -> Void)] = [
+            ("Drop · File Workbench & Screenshots", "Drop Excel, PDF, Photo, Video or grab recent screenshots", "tray.and.arrow.down.fill", {
+                state.selectTab(.drop)
+            }),
+            ("Drop · Paste from Clipboard", "Inspect copied file, screenshot, or JSON in Drop workbench", "doc.on.clipboard", {
+                state.selectTab(.drop)
+                state.fileDrop.pasteFromClipboard()
+            }),
             ("System · Battery", "Charge history, drain and uptime", "battery.75percent", {
                 state.systemMetric = .battery
                 state.selectTab(.system)

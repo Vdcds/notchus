@@ -1,12 +1,22 @@
-# Notchus v1.12
+# Notchus v1.13
 
 A native SwiftUI command center for your MacBook notch.
 
-[Try the interactive demo](https://notchus.site/) · [Download for Apple Silicon](https://github.com/Vdcds/notchus/releases/download/v1.12.0/Notchus-1.12-macOS-arm64.zip) · [Release notes](https://github.com/Vdcds/notchus/releases/tag/v1.12.0)
+[Try the interactive demo](https://notchus.site/) · [Download for Apple Silicon](https://github.com/Vdcds/notchus/releases/download/v1.13.0/Notchus-1.13-macOS-arm64.zip) · [Release notes](https://github.com/Vdcds/notchus/releases/tag/v1.13.0)
 
 Requires macOS 15 or later. The ZIP contains an ad-hoc signed app without Apple notarization. macOS may block it. You can also build from source with Swift 6 and the macOS SDK.
 
-## What's new in 1.12
+## What's new in 1.13
+
+- **Universal Drop Workbench (100% local)**: Drag any file toward your MacBook notch — even when collapsed — to wake the Drop workbench with instant, file-aware local tools. Hold **⌥ Option** while dropping to batch files together.
+  - **Excel / CSV / TSV**: Native `.xlsx` ↔ CSV, JSON, GitHub Markdown table, styled multi-page PDF, deduplicate rows, and transpose.
+  - **PDF**: Compress with before/after size savings, extract text with automatic Vision OCR on scanned pages, export 2× PNG pages, split, rotate, reverse, strip metadata, and merge multiple PDFs.
+  - **Photos**: Compress, on-device Vision **Remove Background** cutout PNG, Vision OCR text extraction, convert (PNG / JPG / HEIC / WebP / PDF), resize (50% / 1280px / Square 1024), strip EXIF/GPS, grayscale, rotate, and multi-photo Combine to PDF.
+  - **Video / Audio / JSON / Docs**: Compress MP4, Video → Animated GIF, extract audio, mute video, grab poster frame, 2× speed, on-device speech transcription, JSON → TypeScript interfaces, DOCX/HTML/MD → PDF, ZIP/Extract, SHA-256, and Base64.
+  - **Drag out & Chain**: Grab any output chip straight out of the notch into Slack, Chrome, Figma, or Finder, or click **Copy**, **Reveal**, **Share / AirDrop**, or **Chain** to run another tool on the result.
+- **Live Recent Screenshots in the Notch**: Watches your macOS screenshot folder automatically so fresh captures appear right inside Drop — click any thumbnail to edit/OCR/remove background, or drag it straight into any app.
+
+## Previous highlights (1.12)
 
 - **Multi-display Spaces clarity**: Color-coded monitor sections in the Spaces tab with display filter pills, physical desk position tags (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`), active `LIVE` badges, and `FULL`/`DESK` labels for every connected display.
 - **Click any Space → jump your cursor there**: Clicking a Space card, app icon, or Quick Search Space result warps your cursor straight onto that Space's window or monitor while switching focus cleanly.

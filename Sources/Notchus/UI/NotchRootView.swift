@@ -27,6 +27,9 @@ struct NotchRootView: View {
     }
 
     private var borderAccentColor: Color {
+        if state.fileDrop.isDragTargeted {
+            return NotchTheme.accent.opacity(0.75)
+        }
         switch state.mode {
         case .dictating:
             return NotchTheme.coral.opacity(0.42)
@@ -172,6 +175,11 @@ struct NotchRootView: View {
                         Image(systemName: "mic.fill")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(NotchTheme.coral)
+                    } else if state.fileDrop.isProcessing {
+                        PulsingDot(color: NotchTheme.accent, size: 5.5)
+                        Image(systemName: "tray.and.arrow.down.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(NotchTheme.accent)
                     } else if state.clock.hasActiveClockForWings {
                         Image(systemName: state.clock.isTimerRunning ? "timer" : "stopwatch")
                             .font(.system(size: 9.5, weight: .bold))
@@ -631,6 +639,8 @@ struct NotchRootView: View {
         switch state.activeTab {
         case .overview:
             OverviewView(state: state)
+        case .drop:
+            DropTabView(state: state)
         case .media:
             MediaTabView(state: state)
         case .agents:
@@ -735,22 +745,22 @@ struct NotchRootView: View {
     }
 
     private var navigationBar: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 1.5) {
             ForEach(NotchTab.allCases) { tab in
                 let selected = state.activeTab == tab
                 Button { state.selectTab(tab) } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         if selected {
                             Image(systemName: tab.symbol)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 10.5, weight: .medium))
                         }
                         Text(tab.title)
-                            .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                            .font(.system(size: 11, weight: selected ? .semibold : .medium))
                             .lineLimit(1)
                     }
                     .foregroundStyle(selected ? .black : (hoveredTab == tab ? .white : NotchTheme.secondaryText))
-                    .frame(width: selected ? 82 : nil)
-                    .frame(maxWidth: selected ? 82 : .infinity)
+                    .frame(width: selected ? 76 : nil)
+                    .frame(maxWidth: selected ? 76 : .infinity)
                     .frame(height: 30)
                     .background {
                         if selected {
@@ -782,6 +792,8 @@ struct NotchRootView: View {
 
     private func indicator(for tab: NotchTab) -> Color? {
         switch tab {
+        case .drop where state.fileDrop.isProcessing: NotchTheme.amber
+        case .drop where !state.fileDrop.items.isEmpty: NotchTheme.accent
         case .system where state.battery.hasWarning: NotchTheme.amber
         case .agents where state.t3Code.pendingApprovalsCount > 0 || !state.t3Code.lowLimits.isEmpty: NotchTheme.amber
         case .agents where !state.t3Code.activeRuns.isEmpty: NotchTheme.emerald

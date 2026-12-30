@@ -28,19 +28,38 @@ struct OverviewView: View {
                     mediaLink
                 }
                 Spacer(minLength: 0)
-                Button {
-                    withAnimation(NotchMotion.tabSwitch) { showingTools.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: showingTools ? "chevron.left" : "square.grid.2x2")
-                        Text(showingTools ? "Back" : "All tools")
+                HStack(spacing: 6) {
+                    Button {
+                        state.selectTab(.drop)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "tray.and.arrow.down.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("Drop")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .foregroundStyle(state.fileDrop.items.isEmpty ? .white : NotchTheme.accent)
+                        .padding(.horizontal, 11)
+                        .frame(height: 30)
+                        .background(NotchTheme.softSurfaceHover, in: Capsule())
                     }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(showingTools ? NotchTheme.accent : .white)
-                    .frame(width: 92, height: 30)
-                    .background(NotchTheme.softSurfaceHover, in: Capsule())
+                    .buttonStyle(NotchPressStyle())
+                    .help("Drop any file & browse recent screenshots")
+
+                    Button {
+                        withAnimation(NotchMotion.tabSwitch) { showingTools.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: showingTools ? "chevron.left" : "square.grid.2x2")
+                            Text(showingTools ? "Back" : "All tools")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(showingTools ? NotchTheme.accent : .white)
+                        .frame(width: 92, height: 30)
+                        .background(NotchTheme.softSurfaceHover, in: Capsule())
+                    }
+                    .buttonStyle(NotchPressStyle())
                 }
-                .buttonStyle(NotchPressStyle())
             }
             .padding(.horizontal, 4)
         }
@@ -160,7 +179,7 @@ struct OverviewView: View {
     private var tools: some View {
         Grid(horizontalSpacing: 4, verticalSpacing: 2) {
             GridRow {
-                ForEach([NotchTab.media, .agents, .clock, .todos, .system]) { tab in
+                ForEach([NotchTab.drop, .media, .agents, .clock, .todos, .system]) { tab in
                     tool(tab.symbol, tab.title) { state.selectTab(tab) }
                 }
             }
@@ -170,6 +189,10 @@ struct OverviewView: View {
                 }
                 tool("mic", "Dictate") { state.toggleDictation() }
                 tool("gearshape", "Settings") { state.showSettings = true }
+                tool("doc.on.clipboard", "Paste") {
+                    state.selectTab(.drop)
+                    state.fileDrop.pasteFromClipboard()
+                }
             }
         }
         .padding(6)
